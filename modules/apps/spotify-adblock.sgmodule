@@ -1,0 +1,41 @@
+#!name=Spotify AdBlock & Feed Filter
+#!desc=Blocks Spotify audio/display ad endpoints, disables QUIC on spclient hosts, strips If-None-Match caching, and removes sponsored/HPTO ad slots.
+#!system=ios
+
+[Rule]
+# Layer 1: Block dedicated Spotify ad & telemetry hosts
+DOMAIN,adeventtracker.spotify.com,REJECT-NO-DROP
+DOMAIN,ads-fa.spotify.com,REJECT-NO-DROP
+DOMAIN,ads.spotify.com,REJECT-NO-DROP
+DOMAIN,adstudio.spotify.com,REJECT-NO-DROP
+DOMAIN,analytics.spotify.com,REJECT-NO-DROP
+DOMAIN,crashdump.spotify.com,REJECT-NO-DROP
+DOMAIN,log.spotify.com,REJECT-NO-DROP
+DOMAIN,log2.spotify.com,REJECT-NO-DROP
+DOMAIN,pixel.spotify.com,REJECT-NO-DROP
+DOMAIN,pixel-static.spotify.com,REJECT-NO-DROP
+
+# Layer 2: Force TCP/HTTP2 fallback on Spotify domains for reliable MITM
+AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,UDP)),REJECT
+
+[Header Rewrite]
+# Layer 4: Strip ETag cache validators so spclient returns fresh 200 payloads instead of 304
+http-request ^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:user-customization-service\/v1\/customize|bootstrap\/v1\/bootstrap|home-dac-viewservice\/v1\/view)(?:\?[^#\s]*)?$ header-del If-None-Match
+http-request ^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:user-customization-service\/v1\/customize|bootstrap\/v1\/bootstrap|home-dac-viewservice\/v1\/view)(?:\?[^#\s]*)?$ header-del if-none-match
+http-request ^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:user-customization-service\/v1\/customize|bootstrap\/v1\/bootstrap|home-dac-viewservice\/v1\/view)(?:\?[^#\s]*)?$ header-del If-Modified-Since
+
+[URL Rewrite]
+# Layer 3: Intercept spclient ad-logic, ad-event, and GABO telemetry receivers
+^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:ad-logic|adeventtracker|gabo-receiver-service)\/ _ reject-200
+
+[Map Local]
+# Layer 3: Mock empty JSON 200 response for ad slot & Pendragon in-app promo endpoints
+^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:ads\/v\d+\/ads|pendragon\/v\d+\/messages)(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
+
+[Script]
+# Layer 5: Spotify Request Header Sanitizer & JSON Response Filter
+spotify-request = type=http-request,pattern=^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:user-customization-service|bootstrap|home-dac-viewservice|dac-api)\/[^#\s]*$,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/request/spotify-request.js,argument="lang=auto&debug=false"
+spotify-response = type=http-response,pattern=^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:user-customization-service|bootstrap|home-dac-viewservice|dac-api|partner)\/[^#\s]*$,requires-body=1,max-size=3145728,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/spotify-response.js,argument="lyricLang=en&blockPromos=true&debug=false"
+
+[MITM]
+hostname = %APPEND%, spclient.wg.spotify.com, *spclient.spotify.com

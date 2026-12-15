@@ -1,0 +1,30 @@
+#!name=Locket & RevenueCat Privacy & Telemetry Filter
+#!desc=Replaces unsafe backtracking regexes on api.revenuecat.com, strips X-RevenueCat-ETag natively via Header Rewrite (eliminating duplicate deleteHeader JS), blocks telemetry events, and scrubs attribution tracking attributes.
+#!system=ios
+
+[Rule]
+# Layer 1: Block RevenueCat telemetry event collector & mobile attribution SDKs
+DOMAIN,e.revenuecat.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,appsflyer.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,adjust.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,mixpanel.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,amplitude.com,REJECT-NO-DROP
+
+[Header Rewrite]
+# Layer 4: Native C++ header stripping replaces redundant deleteHeader.js script
+# Uses ReDoS-safe anchored regex (replacing unsafe `subscribers/?(.*?)*$`)
+http-request ^https?:\/\/api\.revenuecat\.com\/(?:v\d+|[a-z0-9_-]+\/v\d+)\/(receipts|subscribers\/[^/?#\s]+)\/?$ header-del X-RevenueCat-ETag
+http-request ^https?:\/\/api\.revenuecat\.com\/(?:v\d+|[a-z0-9_-]+\/v\d+)\/(receipts|subscribers\/[^/?#\s]+)\/?$ header-del x-revenuecat-etag
+http-request ^https?:\/\/api\.revenuecat\.com\/(?:v\d+|[a-z0-9_-]+\/v\d+)\/(receipts|subscribers\/[^/?#\s]+)\/?$ header-del If-None-Match
+http-request ^https?:\/\/api\.revenuecat\.com\/(?:v\d+|[a-z0-9_-]+\/v\d+)\/(receipts|subscribers\/[^/?#\s]+)\/?$ header-del if-none-match
+
+[Map Local]
+# Layer 3: Acknowledge SDK diagnostics & paywall event queues with local 200 {} so SDKs do not retry-loop
+^https?:\/\/api\.revenuecat\.com\/v\d+\/(?:events|diagnostics)(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
+
+[Script]
+# Layer 5: Scrub $idfa / $appsflyerId / $adjustId tracking attributes & upsell experiments safely
+revenuecat-response = type=http-response,pattern=^https?:\/\/api\.revenuecat\.com\/(?:v\d+|[a-z0-9_-]+\/v\d+)\/(receipts|subscribers\/[^/?#\s]+)\/?$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/revenuecat-response.js,argument="stripTrackingAttrs=true&stripPaywallUpsells=true&debug=false"
+
+[MITM]
+hostname = %APPEND%, api.revenuecat.com

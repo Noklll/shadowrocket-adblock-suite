@@ -1,0 +1,32 @@
+#!name=Truecaller Ad & Promo Campaign Filter
+#!desc=Blocks Truecaller ad routers & batch logging hosts, intercepts promotional campaign endpoints, and strips after-call ad/upsell placements.
+#!system=ios
+
+[Rule]
+# Layer 1: Block Truecaller dedicated ad-routing & analytics hosts
+DOMAIN,ads5.truecaller.com,REJECT-NO-DROP
+DOMAIN,ads-router-noneu.truecaller.com,REJECT-NO-DROP
+DOMAIN,ads-router-eu.truecaller.com,REJECT-NO-DROP
+DOMAIN,batchlogging4.truecaller.com,REJECT-NO-DROP
+DOMAIN,client-analytics-noneu.truecaller.com,REJECT-NO-DROP
+DOMAIN,client-analytics-eu.truecaller.com,REJECT-NO-DROP
+
+[Header Rewrite]
+# Layer 4: Strip ETag validators on premium*.truecaller.com
+http-request ^https?:\/\/premium[a-z0-9-]*\.truecaller\.com\/[^#\s]*$ header-del If-None-Match
+http-request ^https?:\/\/premium[a-z0-9-]*\.truecaller\.com\/[^#\s]*$ header-del if-none-match
+
+[URL Rewrite]
+# Layer 3: Intercept telemetry & ad event reporting cleanly
+^https?:\/\/premium[a-z0-9-]*\.truecaller\.com\/v\d+\/(?:events|telemetry|ad-events)(?:[/?#]|$) _ reject-200
+
+[Map Local]
+# Layer 3: Return empty 200 JSON for promotional campaigns & upsell endpoints
+^https?:\/\/premium[a-z0-9-]*\.truecaller\.com\/v\d+\/(?:campaigns|promotions|upsell)(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
+
+[Script]
+# Layer 5: Truecaller JSON Ad & Campaign Sanitizer
+truecaller-response = type=http-response,pattern=^https?:\/\/premium[a-z0-9-]*\.truecaller\.com\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/truecaller-response.js,argument="blockPromos=true&debug=false"
+
+[MITM]
+hostname = %APPEND%, premium*.truecaller.com

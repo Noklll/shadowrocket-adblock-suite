@@ -1,0 +1,32 @@
+#!name=Wink Splash & Banner Ad Filter
+#!desc=Blocks Meitu ad/telemetry hosts, intercepts splash & popup endpoints on api-sub.meitu.com, and strips promotional banners.
+#!system=ios
+
+[Rule]
+# Layer 1: Block Meitu / Wink ad & statistics domains
+DOMAIN,adui.tg.meitu.com,REJECT-NO-DROP
+DOMAIN,rabbit.tg.meitu.com,REJECT-NO-DROP
+DOMAIN,mdc.meitustat.com,REJECT-NO-DROP
+DOMAIN,stat.meitu.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,pangle.io,REJECT-NO-DROP
+DOMAIN-SUFFIX,pangleglobal.com,REJECT-NO-DROP
+
+[Header Rewrite]
+# Layer 4: Strip ETag validators on api-sub.meitu.com
+http-request ^https?:\/\/api-sub\.meitu\.com\/[^#\s]*$ header-del If-None-Match
+http-request ^https?:\/\/api-sub\.meitu\.com\/[^#\s]*$ header-del if-none-match
+
+[URL Rewrite]
+# Layer 3: Reject telemetry & ad impression callbacks
+^https?:\/\/api-sub\.meitu\.com\/(?:v\d+\/)?(?:stat|track|ad_report)(?:[/?#]|$) _ reject-200
+
+[Map Local]
+# Layer 3: Return clean Meitu envelope ({"code":0,"data":{}}) for open-screen splash & ad-slot endpoints
+^https?:\/\/api-sub\.meitu\.com\/(?:v\d+\/)?(?:ad|ads|splash|open_screen_ad|popup)(?:[/?#]|$) data-type=base64 data="eyJjb2RlIjowLCJkYXRhIjp7fX0=" status-code=200 header="Content-Type:application/json"
+
+[Script]
+# Layer 5: Wink / Meitu JSON Response Sanitizer
+wink-response = type=http-response,pattern=^https?:\/\/api-sub\.meitu\.com\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/wink-response.js,argument="blockPromos=true&debug=false"
+
+[MITM]
+hostname = %APPEND%, api-sub.meitu.com

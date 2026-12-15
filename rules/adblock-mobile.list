@@ -1,0 +1,192 @@
+# ==============================================================================
+# Shadowrocket Mobile Ad-Blocking & Telemetry Ruleset (adblock-mobile.list)
+# Usage in [Rule]:
+#   RULE-SET,https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/rules/adblock-mobile.list,REJECT-NO-DROP
+#
+# Notes:
+#   - Standard Shadowrocket / Surge RULE-SET format (no inline policy column).
+#   - Pure domain rules (DOMAIN / DOMAIN-SUFFIX / DOMAIN-KEYWORD) to avoid
+#     triggering premature DNS resolution or DNS leaks.
+#   - Pair with REJECT-NO-DROP (or REJECT) so SDKs receive immediate TCP RST /
+#     ICMP unreachable instead of stalling in timeout retry loops.
+# ==============================================================================
+
+# --- 1. Google Ads / DoubleClick / AdMob / IMA SDK ---
+DOMAIN-SUFFIX,doubleclick.net
+DOMAIN-SUFFIX,googleadservices.com
+DOMAIN-SUFFIX,googlesyndication.com
+DOMAIN-SUFFIX,googletagservices.com
+DOMAIN-SUFFIX,googletagmanager.com
+DOMAIN-SUFFIX,admob.com
+DOMAIN-SUFFIX,adsense.com
+DOMAIN-SUFFIX,adsensecustomsearchads.com
+DOMAIN-SUFFIX,adservice.google.com
+DOMAIN,imasdk.googleapis.com
+DOMAIN,fundingchoicesmessages.google.com
+DOMAIN,pagead2.googlesyndication.com
+DOMAIN,tpc.googlesyndication.com
+DOMAIN,ade.googlesyndication.com
+DOMAIN,googleads.g.doubleclick.net
+DOMAIN,pubads.g.doubleclick.net
+DOMAIN,securepubads.g.doubleclick.net
+DOMAIN,static.doubleclick.net
+DOMAIN,adclick.g.doubleclick.net
+DOMAIN,cm.g.doubleclick.net
+DOMAIN,mediavisor.doubleclick.net
+DOMAIN,app-measurement.com
+DOMAIN,firebase-settings.crashlytics.com
+DOMAIN,crashlyticsreports-pa.googleapis.com
+DOMAIN-KEYWORD,adservice.google.
+
+# --- 2. YouTube Dedicated Ad & Telemetry Hosts ---
+DOMAIN,ads.youtube.com
+DOMAIN,ad.youtube.com
+DOMAIN,s2.youtube.com
+DOMAIN,youtube.cleverads.vn
+
+# --- 3. Spotify Dedicated Ad & Telemetry Hosts ---
+DOMAIN,adeventtracker.spotify.com
+DOMAIN,ads-fa.spotify.com
+DOMAIN,ads.spotify.com
+DOMAIN,adstudio.spotify.com
+DOMAIN,analytics.spotify.com
+DOMAIN,crashdump.spotify.com
+DOMAIN,log.spotify.com
+DOMAIN,log2.spotify.com
+DOMAIN,pixel.spotify.com
+DOMAIN,pixel-static.spotify.com
+
+# --- 4. SoundCloud & AdsWizz Audio Ad Network ---
+DOMAIN,promoted.soundcloud.com
+DOMAIN,telemetry.soundcloud.com
+DOMAIN,eventlogger.soundcloud.com
+DOMAIN-SUFFIX,adswizz.com
+DOMAIN-SUFFIX,adsbynimbus.com
+
+# --- 5. AppLovin / MAX Mediation ---
+DOMAIN-SUFFIX,applovin.com
+DOMAIN-SUFFIX,applvn.com
+DOMAIN,rt.applovin.com
+DOMAIN,ms.applovin.com
+DOMAIN,a.applovin.com
+DOMAIN,d.applovin.com
+DOMAIN,prod-a.applovin.com
+DOMAIN,ms4.applvn.com
+
+# --- 6. Unity Ads & IronSource (LevelPlay) ---
+DOMAIN-SUFFIX,unityads.unity3d.com
+DOMAIN,auction.unityads.unity3d.com
+DOMAIN,webview.unityads.unity3d.com
+DOMAIN,config.unityads.unity3d.com
+DOMAIN,adserver.unityads.unity3d.com
+DOMAIN-SUFFIX,is.com
+DOMAIN-SUFFIX,ironsrc.com
+DOMAIN-SUFFIX,ironsrc.net
+DOMAIN-SUFFIX,supersonicads.com
+DOMAIN,init.supersonicads.com
+DOMAIN,outcome-ssp.supersonicads.com
+
+# --- 7. Pangle / ByteDance / TikTok Audience Network ---
+DOMAIN-SUFFIX,pangle.io
+DOMAIN-SUFFIX,pangleglobal.com
+DOMAIN-SUFFIX,byteoversea.com
+DOMAIN,ad.zijieapi.com
+DOMAIN,ads3-normal-lq.zijieapi.com
+DOMAIN,ads5-normal-lq.zijieapi.com
+DOMAIN,log-api.pangleglobal.com
+DOMAIN,api-access.pangleglobal.com
+DOMAIN,isnssdk.com
+
+# --- 8. Meta Audience Network (Facebook Ads & Graph Telemetry) ---
+DOMAIN,an.facebook.com
+DOMAIN,ads.facebook.com
+DOMAIN-SUFFIX,atdmt.com
+DOMAIN-SUFFIX,liverail.com
+
+# --- 9. Mintegral (Mobvista) ---
+DOMAIN-SUFFIX,mintegral.com
+DOMAIN-SUFFIX,rayjump.com
+DOMAIN-SUFFIX,mobvista.com
+DOMAIN,hb.rayjump.com
+DOMAIN,net.rayjump.com
+DOMAIN,tk.rayjump.com
+
+# --- 10. Liftoff / Vungle ---
+DOMAIN-SUFFIX,vungle.com
+DOMAIN,ads.api.vungle.com
+DOMAIN,config.ads.vungle.com
+DOMAIN,events.ads.vungle.com
+DOMAIN-SUFFIX,liftoff.io
+
+# --- 11. InMobi, Chartboost, Tapjoy, Fyber/Digital Turbine, AdColony ---
+DOMAIN-SUFFIX,inmobi.com
+DOMAIN-SUFFIX,inmobicdn.net
+DOMAIN-SUFFIX,chartboost.com
+DOMAIN-SUFFIX,tapjoy.com
+DOMAIN-SUFFIX,tapjoyads.com
+DOMAIN-SUFFIX,fyber.com
+DOMAIN-SUFFIX,inner-active.mobi
+DOMAIN-SUFFIX,adcolony.com
+
+# --- 12. Mobile Attribution, Analytics & Telemetry SDKs ---
+# Note: Deep-link (branch.io / app.link) and push-notification (onesignal.com)
+# domains are intentionally excluded so share links and push alerts work normally.
+DOMAIN-SUFFIX,appsflyer.com
+DOMAIN-SUFFIX,appsflyersdk.com
+DOMAIN-SUFFIX,adjust.com
+DOMAIN-SUFFIX,adjust.io
+DOMAIN-SUFFIX,adjust.world
+DOMAIN-SUFFIX,kochava.com
+DOMAIN-SUFFIX,singular.net
+DOMAIN-SUFFIX,flurry.com
+DOMAIN-SUFFIX,mixpanel.com
+DOMAIN-SUFFIX,amplitude.com
+DOMAIN-SUFFIX,segment.io
+DOMAIN-SUFFIX,segment.com
+DOMAIN-SUFFIX,braze.com
+DOMAIN-SUFFIX,iad-01.braze.com
+DOMAIN-SUFFIX,iad-03.braze.com
+DOMAIN-SUFFIX,bugsnag.com
+DOMAIN-SUFFIX,sentry.io
+DOMAIN-SUFFIX,scorecardresearch.com
+DOMAIN-SUFFIX,moatads.com
+DOMAIN-SUFFIX,iasds01.com
+DOMAIN-SUFFIX,criteo.com
+DOMAIN-SUFFIX,criteo.net
+DOMAIN-SUFFIX,taboola.com
+DOMAIN-SUFFIX,outbrain.com
+DOMAIN-SUFFIX,pubmatic.com
+DOMAIN-SUFFIX,rubiconproject.com
+DOMAIN-SUFFIX,openx.net
+DOMAIN-SUFFIX,casalemedia.com
+DOMAIN-SUFFIX,smartadserver.com
+DOMAIN-SUFFIX,advertising.com
+
+# --- 13. Target App Specific Ad & Telemetry Endpoints ---
+# Meitu / Wink / BeautyPlus (Pixocial)
+DOMAIN,adui.tg.meitu.com
+DOMAIN,rabbit.tg.meitu.com
+DOMAIN,mdc.meitustat.com
+DOMAIN,stat.meitu.com
+DOMAIN,ad.pixocial.com
+DOMAIN,stat.pixocial.com
+
+# CamScanner (Intsig)
+DOMAIN,aad.intsig.net
+DOMAIN,cs-ad.intsig.net
+DOMAIN,log.intsig.net
+DOMAIN,trace.intsig.net
+
+# Truecaller
+DOMAIN,ads5.truecaller.com
+DOMAIN,ads-router-noneu.truecaller.com
+DOMAIN,ads-router-eu.truecaller.com
+DOMAIN,batchlogging4.truecaller.com
+DOMAIN,client-analytics-noneu.truecaller.com
+DOMAIN,client-analytics-eu.truecaller.com
+
+# PicsArt
+DOMAIN,analytics.picsart.com
+
+# RevenueCat Telemetry & Billing Events
+DOMAIN,e.revenuecat.com

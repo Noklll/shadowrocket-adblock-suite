@@ -1,0 +1,159 @@
+# Shadowrocket AdBlock & API Filter Suite
+
+Production-grade, modular **Shadowrocket (`.sgmodule`) + Ruleset (`.list`) + JavaScriptCore (JSC)** repository engineered for multi-layer mobile ad blocking, telemetry elimination, QUIC-to-HTTP/2 fallback control, and fault-tolerant API request/response sanitization on iOS—without breaking app functionality or draining battery.
+
+---
+
+## 1. Multi-Layer Architecture
+
+| Layer | Shadowrocket Section | Engineering Purpose |
+| :--- | :--- | :--- |
+| **Layer 1** | `[Rule]` + `rules/adblock-mobile.list` | Blocks mobile ad SDKs (DoubleClick, Google AdServices/IMA, AppLovin, Unity Ads, IronSource, Pangle/ByteDance, Meta Audience Network, Mintegral, Vungle, AdsWizz) and app telemetry domains at the DNS/socket layer using `REJECT-NO-DROP` so SDKs receive immediate TCP RST / ICMP unreachable instead of spinning in battery-draining timeout retry loops. Deep-link (`branch.io`, `app.link`) and push (`onesignal.com`) hosts are intentionally preserved. |
+| **Layer 2** | `[Rule]` (`AND` + `PROTOCOL,UDP`) | Rejects UDP/443 QUIC (`HTTP/3`) traffic only on domains requiring HTTPS MITM inspection (`googlevideo.com`, `youtubei.googleapis.com`, `www.youtube.com`, `s.youtube.com`, `spotify.com`, `api-mobile.soundcloud.com`, `us-central1-alight-creative.cloudfunctions.net`, `api.picsart.com`) so clients fall back cleanly to TCP/HTTP2. |
+| **Layer 3** | `[URL Rewrite]` & `[Map Local]` | Short-circuits ad-serving and telemetry endpoints (`pagead`, `ptracking`, `api/stats/ads`, `qoe?adcontext=`, `initplayback` `&oad`, `/youtubei/v1/(player/)?ad_break`, `ctier=L` 302 redirects, splash/campaign endpoints) with instant `reject-200` or schema-valid `200` JSON mock payloads so media players and SDKs never stall. |
+| **Layer 4** | `[Header Rewrite]` | Strips conditional cache headers (`If-None-Match`, `If-Modified-Since`, `X-RevenueCat-ETag`) natively in Shadowrocket's C++ HTTP engine so servers return fresh `200` bodies instead of `304 Not Modified`—eliminating redundant JS header-deletion scripts (`deleteHeader.js`). |
+| **Layer 5** | `[Script]` (`scripts/request/` & `scripts/response/`) | Zero-dependency, fail-safe JSC scripts wrapped in `try/catch` with `$done({})` fallback and **dirty-flag optimization** (skipping `JSON.stringify` when payloads are already clean to save Network Extension RAM and battery). |
+
+---
+
+## 2. Repository Structure
+
+```text
+.
+├── modules/
+│   ├── all-in-one.sgmodule                 # Unified module covering all 11 core target apps
+│   └── apps/
+│       ├── youtube-adblock.sgmodule        # 1. YouTube (googlevideo, youtubei, www/s.youtube)
+│       ├── spotify-adblock.sgmodule        # 2. Spotify (spclient.wg.spotify.com, *spclient.spotify.com)
+│       ├── soundcloud-adblock.sgmodule     # 3. SoundCloud (api-mobile.soundcloud.com)
+│       ├── alight-motion.sgmodule          # 4. Alight Motion (us-central1-alight-creative.cloudfunctions.net)
+│       ├── picsart.sgmodule                # 5. PicsArt (api.picsart.com)
+│       ├── wink.sgmodule                   # 6. Wink (api-sub.meitu.com)
+│       ├── truecaller.sgmodule             # 7. Truecaller (premium*.truecaller.com)
+│       ├── kinemaster.sgmodule             # 8. KineMaster (api-account.kinemasters.com)
+│       ├── camscanner.sgmodule             # 9. CamScanner (api.intsig.net, api-cs*.intsig.net)
+│       ├── beautyplus.sgmodule             # 10. BeautyPlus (api.mr.pixocial.com, newbeee-api.beautyplus.com)
+│       ├── locket-revenuecat.sgmodule      # 11. Locket / RevenueCat (api.revenuecat.com)
+│       └── sub-store.sgmodule              # 12. Optional Add-on: Sub-Store (sub.store, isolated)
+├── rules/
+│   └── adblock-mobile.list                 # Standalone pure-domain mobile ad/tracker RULE-SET
+├── scripts/
+│   ├── request/
+│   │   ├── youtube-request.js              # InnerTube ad-signal stripper & optional locale normalizer
+│   │   └── spotify-request.js              # spclient conditional cache & ad-header cleaner
+│   ├── response/
+│   │   ├── youtube-response.js             # Dual-mode JSON + Protobuf wire-tag ad & UI declutter filter
+│   │   ├── spotify-response.js             # HPTO, ad_slots, Pendragon & upsell sanitizer
+│   │   ├── soundcloud-response.js          # Stream collection ad/promoted item & ad_calls filter
+│   │   ├── alight-motion-response.js       # Cloud Functions JSON-RPC result ad/promo sanitizer
+│   │   ├── picsart-response.js             # Native ad card, ad_config & marketing modal sanitizer
+│   │   ├── wink-response.js                # Splash ad, popup_info & banner_list sanitizer
+│   │   ├── truecaller-response.js          # After-call ad, interstitial & campaign sanitizer
+│   │   ├── kinemaster-response.js          # Ad banner, promo popup & notice modal sanitizer
+│   │   ├── camscanner-response.js          # Splash ad, doc_list_ad & cross-promo app sanitizer
+│   │   ├── beautyplus-response.js          # Open-screen splash, floating icon ad & banner sanitizer
+│   │   └── revenuecat-response.js          # Attribution ID ($idfa/$appsflyerId/$adjustId) & upsell scrubber
+│   └── tools/
+│       └── set-repo-url.js                 # CLI helper to rewrite raw hosting URLs across all modules
+├── tests/
+│   ├── fixtures/mock-payloads.js           # Realistic JSON & binary Protobuf test fixtures
+│   ├── sgmodule-syntax.test.js             # Directive syntax, local file existence & CA leak checks
+│   ├── regex-redos.test.js                 # URL match accuracy & 10k-char ReDoS stress benchmarks
+│   └── scripts.test.js                     # VM-isolated JSC runtime unit tests
+└── package.json
+```
+
+---
+
+## 3. Importing into Shadowrocket (and Self-Hosting Forks)
+
+### Quick Import URLs (`Noklll/shadowrocket-adblock-suite`)
+- **All-in-One Module (Recommended):**
+  ```text
+  https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/modules/all-in-one.sgmodule
+  ```
+- **Standalone Mobile Ad Ruleset (`RULE-SET`):**
+  ```text
+  https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/rules/adblock-mobile.list
+  ```
+- **Optional Sub-Store Add-on:**
+  ```text
+  https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/modules/apps/sub-store.sgmodule
+  ```
+
+### Step 1: Enable Safe HTTPS Decryption (MITM) on iOS
+> **Security Rule:** Never import a module or `.conf` file containing hardcoded `ca-p12` or `ca-passphrase` credentials. Always generate your own private CA key locally on your iOS device so the private key never leaves your iPhone/iPad Keychain.
+
+1. Open **Shadowrocket** -> **Config** tab -> tap **`ⓘ`** next to your active configuration.
+2. Scroll down to **HTTPS Decryption** and toggle it **ON**.
+3. Tap **Generate New CA Certificate** -> tap **Install Certificate** (Safari will prompt to download a `.mobileconfig` profile; tap **Allow**).
+4. Open iOS **Settings** -> **General** -> **VPN & Device Management** -> tap the downloaded **Shadowrocket** profile -> tap **Install** and enter your device passcode.
+5. Open iOS **Settings** -> **General** -> **About** -> scroll to the bottom -> **Certificate Trust Settings** -> toggle **Enable Full Trust for Root Certificates** **ON** for your Shadowrocket CA.
+6. Return to Shadowrocket's **HTTPS Decryption** screen and confirm the certificate shows as **Trusted** (green checkmark), then tap **Save** (`✓`).
+
+### Step 2: Import Modules & Toggle Apps
+1. Ensure Shadowrocket **Home** -> **Global Routing** is set to **Config**.
+2. Go to **Config** -> **Module** -> tap **`+`** (top right):
+   - **Full Suite (Recommended):** Paste `https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/modules/all-in-one.sgmodule`.
+   - **Selective Per-App Mode:** Instead of `all-in-one.sgmodule`, import only the individual `modules/apps/<app>.sgmodule` files you want (e.g., `https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/modules/apps/youtube-adblock.sgmodule`) and toggle them independently in the **Module** list.
+   - **Optional Sub-Store:** Import `modules/apps/sub-store.sgmodule` only if you actively use `https://sub.store` / `https://sub.xream.eu.org` for subscription management.
+3. *(Optional)* To use `rules/adblock-mobile.list` directly inside any custom `.conf` profile without modules:
+   ```ini
+   [Rule]
+   RULE-SET,https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/rules/adblock-mobile.list,REJECT-NO-DROP
+   ```
+
+### Optional: Self-Hosting a Fork
+If you fork this repository under another GitHub account or mirror it on jsDelivr, rewrite all raw script/ruleset URLs across every `.sgmodule` file in one command:
+```bash
+npm run set-repo -- https://raw.githubusercontent.com/<YOUR_GITHUB_USER>/<YOUR_REPO>/main
+```
+
+---
+
+## 4. Script Arguments & Customization
+
+All hardcoded `"vi"` (Vietnamese) locale settings from baseline configs have been removed. You can customize script behavior via the `argument="..."` field inside `[Script]`:
+
+### YouTube (`youtube-request.js` / `youtube-response.js`)
+| Parameter | Default | Description |
+| :--- | :--- | :--- |
+| `lang` | `en` | Target locale code when `forceLocale=true` (`auto` preserves client default). |
+| `forceLocale` | `false` | When `false`, preserves your device's native YouTube UI language (`context.client.hl`). |
+| `captionLang` | `en` | Preferred auto-translation language entry in `captionTracks` (`en`, `auto`, etc.). |
+| `lyricLang` | `en` | Preferred lyric translation language (`en`). |
+| `blockUpload` | `true` | Hides the bottom navigation `+` Upload/Creation pivot button (`FEuploads`). |
+| `blockImmersive` | `true` | Hides Immersive/Samples navigation tabs (`FEimmersive`, `FEsamples`). |
+| `blockShorts` | `false` | Set to `true` to hide the Shorts bottom tab (`FEshorts`) and Shorts feed shelves. |
+| `protoWireFilter` | `true` | Enables bounds-checked wire-level stripping of top-level Protobuf ad tags (`7`, `68`) on `/youtubei/v1/player`. |
+| `debug` | `false` | Set to `true` to emit diagnostic log entries to Shadowrocket's script console. |
+
+### Other App Scripts
+- `spotify-request.js`: `lang=auto&debug=false`
+- `spotify-response.js`: `lyricLang=en&blockPromos=true&debug=false`
+- `soundcloud-response.js`: `blockUpsell=true&debug=false`
+- `revenuecat-response.js`: `stripTrackingAttrs=true&stripPaywallUpsells=true&debug=false`
+- `alight-motion`, `picsart`, `wink`, `truecaller`, `kinemaster`, `camscanner`, `beautyplus`: `blockPromos=true&debug=false`
+
+---
+
+## 5. Protobuf vs. JSON Notes
+
+- **YouTube (`youtubei.googleapis.com`):** Web and JSON InnerTube responses are recursively sanitized as UTF-8 JSON. On native iOS `application/x-protobuf` `/youtubei/v1/player` responses (`binary-body-mode=1`), `youtube-response.js` strips top-level `PlayerResponse` ad wire tags (`adPlacements = 7`, `adSlots = 68`) while leaving `playabilityStatus = 2` and `streamingData = 4` untouched, and `[Map Local]` short-circuits `/youtubei/v1/(player/)?ad_break`. Mutating deeply nested binary `ElementRenderer` trees inside `/browse` or `/next` requires a compiled `.proto` runtime; unknown binary frames safely pass through via `$done({})`.
+- **Spotify (`spclient.wg.spotify.com`):** JSON endpoints (`home-dac-viewservice`, `dac-api`, `partner`) are sanitized in JS while `ad-logic`, `ads/v*/ads`, and `pendragon` are intercepted at Layer 3. Binary `UcsResponseWrapper` protobuf responses safely pass through untouched.
+
+---
+
+## 6. Verification & Unit Testing
+
+Run the zero-dependency Node.js verification suite (requires Node.js 18+):
+
+```bash
+npm test
+```
+
+The test suite verifies:
+1. Every `.sgmodule` directive (`[Rule]`, `[URL Rewrite]`, `[Header Rewrite]`, `[Map Local]`, `[Script]`, `[MITM]`) and `rules/adblock-mobile.list`.
+2. Positive/negative URL matching accuracy and ReDoS resistance against 10,000-character adversarial inputs across all regexes.
+3. Execution of all 13 JSC scripts inside an isolated `node:vm` sandbox across valid JSON, binary Protobuf `Uint8Array`, clean responses, empty bodies, HTML 502 error pages, and malformed inputs.
+4. Zero `ca-p12`, `ca-passphrase`, or private key material anywhere in the repository.

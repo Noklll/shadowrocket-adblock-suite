@@ -1,0 +1,29 @@
+#!name=Alight Motion Ad & Telemetry Filter
+#!desc=Forces HTTP/2 fallback on Alight Motion Cloud Functions, intercepts ad/telemetry beacons, and sanitizes promotional/ad JSON-RPC payloads.
+#!system=ios
+
+[Rule]
+# Layer 1: Block mobile ad mediation networks commonly loaded in video editors
+DOMAIN-SUFFIX,applovin.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,applvn.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,unityads.unity3d.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,vungle.com,REJECT-NO-DROP
+
+# Layer 2: QUIC / HTTP3 UDP fallback on Google Cloud Functions front-end
+AND,((DOMAIN,us-central1-alight-creative.cloudfunctions.net),(PROTOCOL,UDP)),REJECT
+
+[Header Rewrite]
+# Layer 4: Strip ETag validators on Alight Motion Cloud Functions
+http-request ^https?:\/\/us-central1-alight-creative\.cloudfunctions\.net\/[^?#\s]+(?:\?[^#\s]*)?$ header-del If-None-Match
+http-request ^https?:\/\/us-central1-alight-creative\.cloudfunctions\.net\/[^?#\s]+(?:\?[^#\s]*)?$ header-del if-none-match
+
+[Map Local]
+# Layer 3: Return valid JSON-RPC empty result ({"result":{}}) for telemetry & ad-impression functions
+^https?:\/\/us-central1-alight-creative\.cloudfunctions\.net\/(?:logEvent|reportAdImpression|trackAnalytics|getAdPlacements)(?:[/?#]|$) data-type=base64 data="eyJyZXN1bHQiOnt9fQ==" status-code=200 header="Content-Type:application/json"
+
+[Script]
+# Layer 5: Alight Motion Cloud Functions JSON-RPC Response Sanitizer
+alight-motion-response = type=http-response,pattern=^https?:\/\/us-central1-alight-creative\.cloudfunctions\.net\/[^?#\s]+(?:\?[^#\s]*)?$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/alight-motion-response.js,argument="blockPromos=true&debug=false"
+
+[MITM]
+hostname = %APPEND%, us-central1-alight-creative.cloudfunctions.net

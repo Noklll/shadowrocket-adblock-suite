@@ -1,0 +1,18 @@
+#!name=Sub-Store (Optional Add-on)
+#!desc=Standalone Sub-Store subscription manager module for Shadowrocket (separated from the core ad-blocker to keep memory footprint lean). Maps sub.store locally to prevent accidental upstream leakage.
+#!system=ios
+
+[Host]
+# Prevent accidental requests to public sub.store if MITM/Scripting is temporarily toggled off
+sub.store = 127.0.0.1
+
+[Rule]
+DOMAIN,sub.store,DIRECT
+
+[Script]
+sub-store-core = type=http-request,pattern=^https?:\/\/sub\.store\/(?:download|api)\/[^#\s]*$,requires-body=1,max-size=5242880,timeout=120,script-path=https://github.com/sub-store-org/Sub-Store/releases/latest/download/sub-store-1.min.js
+sub-store-simple = type=http-request,pattern=^https?:\/\/sub\.store(?:\/(?!(?:download|api)\/)[^#\s]*)?$,script-path=https://github.com/sub-store-org/Sub-Store/releases/latest/download/sub-store-0.min.js
+sub-store-cron-sync = type=cron,cronexp="55 23 * * *",wake-system=1,timeout=120,script-path=https://github.com/sub-store-org/Sub-Store/releases/latest/download/cron-sync-artifacts.min.js
+
+[MITM]
+hostname = %APPEND%, sub.store

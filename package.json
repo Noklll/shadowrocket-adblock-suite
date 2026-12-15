@@ -1,0 +1,13 @@
+{
+  "name": "shadowrocket-adblock-suite",
+  "version": "2.0.0",
+  "description": "Production-grade modular Shadowrocket (.sgmodule) + Ruleset + JavaScriptCore (JSC) ad-blocking, telemetry prevention, and API filtering suite",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "set-repo": "node scripts/tools/set-repo-url.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
