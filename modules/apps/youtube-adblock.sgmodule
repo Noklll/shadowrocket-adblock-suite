@@ -42,7 +42,8 @@ http-request ^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|m|music)\.youtube\.
 ^(https?:\/\/[\w-]+\.googlevideo\.com\/(?!dclk_video_ads)(?:(?!&ctier=L)[^\s])+?)&ctier=L(&(?:(?!,ctier,)[^\s])+),ctier,([^\s]+)$ $1$2$3 302
 
 [Map Local]
-# Layer 3: Return instant local 200 empty JSON on ad_break & telemetry event endpoints
+# Layer 3: Return instant local 200 empty response on initplayback &oad, ad_break & telemetry event endpoints
+^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback\?(?:[^&#\s]*&)*oad(?:[=&]|$) data-type=text data="" status-code=200
 ^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|m|music)\.youtube\.com)\/youtubei\/v1\/(?:player\/)?ad_break(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
 ^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|m|music|s)\.youtube\.com)\/youtubei\/v1\/(?:log_event|att\/log)(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
 

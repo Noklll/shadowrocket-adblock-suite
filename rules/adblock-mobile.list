@@ -65,6 +65,7 @@ DOMAIN,pixel-static.spotify.com
 DOMAIN,promoted.soundcloud.com
 DOMAIN,telemetry.soundcloud.com
 DOMAIN,eventlogger.soundcloud.com
+DOMAIN,events-api.soundcloud.com
 DOMAIN-SUFFIX,adswizz.com
 DOMAIN-SUFFIX,adsbynimbus.com
 
@@ -135,6 +136,8 @@ DOMAIN-SUFFIX,tapjoyads.com
 DOMAIN-SUFFIX,fyber.com
 DOMAIN-SUFFIX,inner-active.mobi
 DOMAIN-SUFFIX,adcolony.com
+DOMAIN-SUFFIX,moloco.com
+DOMAIN-SUFFIX,adsmoloco.com
 
 # --- 12. Mobile Attribution, Analytics & Telemetry SDKs ---
 # Note: Deep-link (branch.io / app.link) and push-notification (onesignal.com)
@@ -154,6 +157,7 @@ DOMAIN-SUFFIX,segment.com
 DOMAIN-SUFFIX,braze.com
 DOMAIN-SUFFIX,iad-01.braze.com
 DOMAIN-SUFFIX,iad-03.braze.com
+DOMAIN-SUFFIX,moengage.com
 DOMAIN-SUFFIX,bugsnag.com
 DOMAIN-SUFFIX,sentry.io
 DOMAIN-SUFFIX,scorecardresearch.com
@@ -201,5 +205,6 @@ DOMAIN,client-analytics-eu.truecaller.com
 # PicsArt
 DOMAIN,analytics.picsart.com
 
-# RevenueCat Telemetry & Billing Events
+# Locket & RevenueCat Telemetry & Billing Events
+DOMAIN,analytics.locketcamera.com
 DOMAIN,e.revenuecat.com

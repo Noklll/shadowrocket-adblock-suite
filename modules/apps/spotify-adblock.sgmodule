@@ -28,8 +28,8 @@ http-request ^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spot
 http-request ^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:user-customization-service\/v1\/customize|bootstrap\/v1\/bootstrap|home-dac-viewservice\/v1\/view)(?:\?[^#\s]*)?$ header-del If-Modified-Since
 
 [URL Rewrite]
-# Layer 3: Intercept spclient ad-logic, ad-event, and GABO telemetry receivers
-^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:ad-logic|adeventtracker|gabo-receiver-service)\/ _ reject-200
+# Layer 3: Intercept spclient ad-logic, ad-event, sponsored playlists, and GABO telemetry receivers
+^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:ad-logic|adeventtracker|gabo-receiver-service|sponsoredplaylist)\/ _ reject-200
 
 [Map Local]
 # Layer 3: Mock empty JSON 200 response for ad slot & Pendragon in-app promo endpoints

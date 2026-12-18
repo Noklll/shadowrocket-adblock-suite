@@ -3,7 +3,8 @@
 #!system=ios
 
 [Rule]
-# Layer 1: Block RevenueCat telemetry event collector & mobile attribution SDKs
+# Layer 1: Block Locket / RevenueCat telemetry event collectors & mobile attribution SDKs
+DOMAIN,analytics.locketcamera.com,REJECT-NO-DROP
 DOMAIN,e.revenuecat.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,appsflyer.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,adjust.com,REJECT-NO-DROP

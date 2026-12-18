@@ -7,6 +7,7 @@
 DOMAIN,promoted.soundcloud.com,REJECT-NO-DROP
 DOMAIN,telemetry.soundcloud.com,REJECT-NO-DROP
 DOMAIN,eventlogger.soundcloud.com,REJECT-NO-DROP
+DOMAIN,events-api.soundcloud.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,adswizz.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,adsbynimbus.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,app-analytics-services.com,REJECT-NO-DROP

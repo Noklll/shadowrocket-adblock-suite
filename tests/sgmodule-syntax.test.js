@@ -161,19 +161,39 @@ test("Ruleset Validation: rules/adblock-mobile.list conforms to pure domain RULE
       /^[a-zA-Z0-9._-]+$/.test(value) && value.length >= 4,
       `Line ${lineNo}: Invalid domain value "${value}"`
     );
-    // Ensure we didn't block deep links, push notifications, or essential Firebase/InnerTube hosts
-    for (const protectedHost of [
+    // Ensure we never block deep links, push notifications, or any functional API domain for the 11 target apps
+    const protectedFunctionalHosts = [
       "branch.io",
       "app.link",
       "onesignal.com",
       "firebaseinstallations.googleapis.com",
       "fcmtoken.googleapis.com",
-      "youtubei.googleapis.com"
-    ]) {
-      assert.notEqual(value.toLowerCase(), protectedHost, `Must not block essential host ${protectedHost}`);
-    }
-
+      "googlevideo.com",
+      "youtubei.googleapis.com",
+      "youtube.com",
+      "spotify.com",
+      "api-mobile.soundcloud.com",
+      "api.revenuecat.com",
+      "cloudfunctions.net",
+      "api.picsart.com",
+      "api-sub.meitu.com",
+      "truecaller.com",
+      "kinemasters.com",
+      "intsig.net",
+      "pixocial.com",
+      "beautyplus.com"
+    ];
     const lowerVal = value.toLowerCase();
+    for (const protectedHost of protectedFunctionalHosts) {
+      const blocksFunctional =
+        (type === "DOMAIN" && lowerVal === protectedHost) ||
+        (type === "DOMAIN-SUFFIX" && (protectedHost === lowerVal || protectedHost.endsWith(`.${lowerVal}`))) ||
+        (type === "DOMAIN-KEYWORD" && protectedHost.includes(lowerVal));
+      assert.ok(
+        !blocksFunctional,
+        `Line ${lineNo}: Rule "${line}" conflicts with functional host "${protectedHost}"`
+      );
+    }
     const dedupKey = `${type},${lowerVal}`;
     assert.ok(!seen.has(dedupKey), `Duplicate rule in adblock-mobile.list at line ${lineNo}: ${dedupKey}`);
     seen.add(dedupKey);
@@ -193,7 +213,12 @@ test("Ruleset Validation: rules/adblock-mobile.list conforms to pure domain RULE
   for (const requiredTelemetry of [
     "DOMAIN-SUFFIX,app-analytics-services.com",
     "DOMAIN-SUFFIX,app-analytics-services-att.com",
-    "DOMAIN-SUFFIX,app-measurement.com"
+    "DOMAIN-SUFFIX,app-measurement.com",
+    "DOMAIN-SUFFIX,moloco.com",
+    "DOMAIN-SUFFIX,adsmoloco.com",
+    "DOMAIN-SUFFIX,moengage.com",
+    "DOMAIN,analytics.locketcamera.com",
+    "DOMAIN,events-api.soundcloud.com"
   ]) {
     assert.ok(seen.has(requiredTelemetry), `adblock-mobile.list must include ${requiredTelemetry}`);
   }

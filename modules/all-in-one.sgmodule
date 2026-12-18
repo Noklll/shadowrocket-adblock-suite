@@ -56,6 +56,8 @@ DOMAIN-SUFFIX,vungle.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,inmobi.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,chartboost.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,adcolony.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,moloco.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,adsmoloco.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,adswizz.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,adsbynimbus.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,appsflyer.com,REJECT-NO-DROP
@@ -65,6 +67,7 @@ DOMAIN-SUFFIX,kochava.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,mixpanel.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,amplitude.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,braze.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,moengage.com,REJECT-NO-DROP
 
 # Target App Dedicated Ad & Telemetry Hosts
 DOMAIN,ads.youtube.com,REJECT-NO-DROP
@@ -83,6 +86,7 @@ DOMAIN,pixel-static.spotify.com,REJECT-NO-DROP
 DOMAIN,promoted.soundcloud.com,REJECT-NO-DROP
 DOMAIN,telemetry.soundcloud.com,REJECT-NO-DROP
 DOMAIN,eventlogger.soundcloud.com,REJECT-NO-DROP
+DOMAIN,events-api.soundcloud.com,REJECT-NO-DROP
 DOMAIN,analytics.picsart.com,REJECT-NO-DROP
 DOMAIN,adui.tg.meitu.com,REJECT-NO-DROP
 DOMAIN,adui.tg.pix-int.com,REJECT-NO-DROP
@@ -101,6 +105,7 @@ DOMAIN,aad.intsig.net,REJECT-NO-DROP
 DOMAIN,cs-ad.intsig.net,REJECT-NO-DROP
 DOMAIN,log.intsig.net,REJECT-NO-DROP
 DOMAIN,trace.intsig.net,REJECT-NO-DROP
+DOMAIN,analytics.locketcamera.com,REJECT-NO-DROP
 DOMAIN,e.revenuecat.com,REJECT-NO-DROP
 
 # ==============================================================================
@@ -189,8 +194,8 @@ http-request ^https?:\/\/api\.revenuecat\.com\/(?:v\d+|[a-z0-9_-]+\/v\d+)\/(rece
 ^https?:\/\/s\.youtube\.com\/api\/stats\/qoe\?(?:[^&#\s]*&)*adcontext= _ reject-200
 ^(https?:\/\/[\w-]+\.googlevideo\.com\/(?!dclk_video_ads)(?:(?!&ctier=L)[^\s])+?)&ctier=L(&(?:(?!,ctier,)[^\s])+),ctier,([^\s]+)$ $1$2$3 302
 
-# Spotify Ad Logic & GABO Telemetry
-^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:ad-logic|adeventtracker|gabo-receiver-service)\/ _ reject-200
+# Spotify Ad Logic, Sponsored Playlists & GABO Telemetry
+^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:ad-logic|adeventtracker|gabo-receiver-service|sponsoredplaylist)\/ _ reject-200
 
 # SoundCloud Mobile Ad/Event Beacons
 ^https?:\/\/api-mobile\.soundcloud\.com\/(?:events|tracking|ad-tracking)(?:[/?#]|$) _ reject-200
@@ -207,7 +212,8 @@ http-request ^https?:\/\/api\.revenuecat\.com\/(?:v\d+|[a-z0-9_-]+\/v\d+)\/(rece
 # ==============================================================================
 # Layer 3B: Map Local Mock Responses (Skips Upstream Request Entirely)
 # ==============================================================================
-# YouTube & YouTube Music Mid-Roll ad_break & InnerTube log_event
+# YouTube & YouTube Music Ad initplayback, Mid-Roll ad_break & InnerTube log_event
+^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback\?(?:[^&#\s]*&)*oad(?:[=&]|$) data-type=text data="" status-code=200
 ^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|m|music)\.youtube\.com)\/youtubei\/v1\/(?:player\/)?ad_break(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
 ^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|m|music|s)\.youtube\.com)\/youtubei\/v1\/(?:log_event|att\/log)(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
 
