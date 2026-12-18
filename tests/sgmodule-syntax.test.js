@@ -96,7 +96,7 @@ function splitCommaOutsideQuotes(str) {
   return parts;
 }
 
-const PROJECT_DIRS = new Set(["modules", "rules", "scripts", "tests"]);
+const PROJECT_DIRS = new Set(["conf", "modules", "rules", "scripts", "tests"]);
 
 function collectAllRepoFiles(dir, acc = [], isRoot = true) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -138,6 +138,7 @@ test("Ruleset Validation: rules/adblock-mobile.list conforms to pure domain RULE
   const lines = fs.readFileSync(listPath, "utf8").split(/\r?\n/);
   let activeRules = 0;
   const seen = new Set();
+  const seenValueTypes = new Map();
 
   lines.forEach((rawLine, idx) => {
     const lineNo = idx + 1;
@@ -160,19 +161,95 @@ test("Ruleset Validation: rules/adblock-mobile.list conforms to pure domain RULE
       /^[a-zA-Z0-9._-]+$/.test(value) && value.length >= 4,
       `Line ${lineNo}: Invalid domain value "${value}"`
     );
-    // Ensure we didn't block deep links or push notifications
-    assert.notEqual(value, "branch.io", "Must not block branch.io deep links");
-    assert.notEqual(value, "app.link", "Must not block app.link deep links");
-    assert.notEqual(value, "onesignal.com", "Must not block onesignal.com push notifications");
+    // Ensure we didn't block deep links, push notifications, or essential Firebase/InnerTube hosts
+    for (const protectedHost of [
+      "branch.io",
+      "app.link",
+      "onesignal.com",
+      "firebaseinstallations.googleapis.com",
+      "fcmtoken.googleapis.com",
+      "youtubei.googleapis.com"
+    ]) {
+      assert.notEqual(value.toLowerCase(), protectedHost, `Must not block essential host ${protectedHost}`);
+    }
 
-    const dedupKey = `${type},${value.toLowerCase()}`;
+    const lowerVal = value.toLowerCase();
+    const dedupKey = `${type},${lowerVal}`;
     assert.ok(!seen.has(dedupKey), `Duplicate rule in adblock-mobile.list at line ${lineNo}: ${dedupKey}`);
     seen.add(dedupKey);
+
+    if (type === "DOMAIN" || type === "DOMAIN-SUFFIX") {
+      const prevType = seenValueTypes.get(lowerVal);
+      assert.ok(
+        !prevType || prevType === type,
+        `Line ${lineNo}: Conflicting DOMAIN vs DOMAIN-SUFFIX for "${lowerVal}" in adblock-mobile.list`
+      );
+      seenValueTypes.set(lowerVal, type);
+    }
     activeRules++;
   });
 
   assert.ok(activeRules >= 90, `Expected comprehensive adblock ruleset (>=90 entries), got ${activeRules}`);
+  for (const requiredTelemetry of [
+    "DOMAIN-SUFFIX,app-analytics-services.com",
+    "DOMAIN-SUFFIX,app-analytics-services-att.com",
+    "DOMAIN-SUFFIX,app-measurement.com"
+  ]) {
+    assert.ok(seen.has(requiredTelemetry), `adblock-mobile.list must include ${requiredTelemetry}`);
+  }
 });
+
+function wildcardToRegex(pattern) {
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+  return new RegExp(`^${escaped}$`, "i");
+}
+
+function splitTopLevelCommas(str) {
+  const items = [];
+  let current = "";
+  let depth = 0;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === "(") depth++;
+    else if (ch === ")" && depth > 0) depth--;
+    if (ch === "," && depth === 0) {
+      items.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  if (current.trim()) items.push(current.trim());
+  return items;
+}
+
+function domainSubRuleMatches(subExpr, host) {
+  const commaIdx = subExpr.indexOf(",");
+  if (commaIdx < 0) return false;
+  const rType = subExpr.slice(0, commaIdx).trim();
+  const rVal = subExpr.slice(commaIdx + 1).trim().toLowerCase();
+  const h = host.toLowerCase();
+  if (rType === "DOMAIN") return h === rVal;
+  if (rType === "DOMAIN-SUFFIX") return h === rVal || h.endsWith(`.${rVal}`);
+  if (rType === "DOMAIN-KEYWORD") return h.includes(rVal);
+  return false;
+}
+
+function extractQuicUdpMatchers(content) {
+  const matchers = [];
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    const m = line.match(/^AND,\((.+)\),REJECT(?:-NO-DROP|-DROP)?$/);
+    if (!m) continue;
+    const clauses = splitTopLevelCommas(m[1]).map((c) => c.replace(/^\((.+)\)$/, "$1").trim());
+    const hasUdp = clauses.some((c) => /^PROTOCOL,\s*UDP$/i.test(c));
+    if (!hasUdp) continue;
+    const domainClauses = clauses.filter((c) => !/^PROTOCOL,/i.test(c));
+    if (domainClauses.length === 0) continue;
+    matchers.push((host) => domainClauses.every((dc) => domainSubRuleMatches(dc, host)));
+  }
+  return matchers;
+}
 
 test("SGModule Validation: All .sgmodule files strictly obey Shadowrocket directive grammar", () => {
   const moduleFiles = getAllSgmoduleFiles();
@@ -189,6 +266,11 @@ test("SGModule Validation: All .sgmodule files strictly obey Shadowrocket direct
 
     let currentSection = null;
     let hasMitm = false;
+    let mitmEnableTrue = false;
+    let mitmH2True = false;
+    const mitmHosts = [];
+    const seenRuleKeys = new Set();
+    const seenRuleValueTypes = new Map();
 
     lines.forEach((rawLine, idx) => {
       const lineNo = idx + 1;
@@ -223,6 +305,20 @@ test("SGModule Validation: All .sgmodule files strictly obey Shadowrocket direct
             `${rel}:${lineNo} unexpected rule type "${rType}"`
           );
           assert.ok(BUILTIN_POLICIES.has(rPolicy), `${rel}:${lineNo} unknown policy "${rPolicy}"`);
+
+          const lowerVal = rVal.toLowerCase();
+          const dedupKey = `${rType},${lowerVal},${rPolicy}`;
+          assert.ok(!seenRuleKeys.has(dedupKey), `${rel}:${lineNo} duplicate [Rule] entry: ${line}`);
+          seenRuleKeys.add(dedupKey);
+
+          if (rType === "DOMAIN" || rType === "DOMAIN-SUFFIX") {
+            const prevType = seenRuleValueTypes.get(lowerVal);
+            assert.ok(
+              !prevType || prevType === rType,
+              `${rel}:${lineNo} conflicting DOMAIN vs DOMAIN-SUFFIX rule for "${lowerVal}"`
+            );
+            seenRuleValueTypes.set(lowerVal, rType);
+          }
 
           if (rType === "RULE-SET" && rVal.startsWith(REPO_URL_PREFIX)) {
             const localRulePath = path.join(ROOT_DIR, rVal.slice(REPO_URL_PREFIX.length));
@@ -334,22 +430,31 @@ test("SGModule Validation: All .sgmodule files strictly obey Shadowrocket direct
           );
         }
       } else if (currentSection === "MITM") {
-        assert.match(
-          line,
-          /^hostname\s*=\s*%APPEND%,\s+.+$/,
-          `${rel}:${lineNo} [MITM] must use "hostname = %APPEND%, <hosts>"`
-        );
-        const hosts = line
-          .replace(/^hostname\s*=\s*%APPEND%,\s+/, "")
-          .split(",")
-          .map((h) => h.trim())
-          .filter(Boolean);
-        assert.ok(hosts.length > 0, `${rel}:${lineNo} empty MITM hostname list`);
-        assert.ok(!hosts.includes("*"), `${rel}:${lineNo} global wildcard "*" MITM is prohibited`);
-        assert.ok(
-          !hosts.some((h) => /redirector/i.test(h)),
-          `${rel}:${lineNo} [MITM] decrypted hostname list must not include -redirector*.googlevideo.com`
-        );
+        if (/^enable\s*=/.test(line)) {
+          assert.match(line, /^enable\s*=\s*true$/i, `${rel}:${lineNo} [MITM] enable must be true`);
+          mitmEnableTrue = true;
+        } else if (/^h2\s*=/.test(line)) {
+          assert.match(line, /^h2\s*=\s*true$/i, `${rel}:${lineNo} [MITM] h2 must be true`);
+          mitmH2True = true;
+        } else {
+          assert.match(
+            line,
+            /^hostname\s*=\s*%APPEND%,\s+.+$/,
+            `${rel}:${lineNo} [MITM] must use "hostname = %APPEND%, <hosts>"`
+          );
+          const hosts = line
+            .replace(/^hostname\s*=\s*%APPEND%,\s+/, "")
+            .split(",")
+            .map((h) => h.trim())
+            .filter(Boolean);
+          assert.ok(hosts.length > 0, `${rel}:${lineNo} empty MITM hostname list`);
+          assert.ok(!hosts.includes("*"), `${rel}:${lineNo} global wildcard "*" MITM is prohibited`);
+          assert.ok(
+            !hosts.some((h) => /redirector/i.test(h)),
+            `${rel}:${lineNo} [MITM] decrypted hostname list must not include -redirector*.googlevideo.com`
+          );
+          mitmHosts.push(...hosts);
+        }
       }
     });
 
@@ -358,6 +463,7 @@ test("SGModule Validation: All .sgmodule files strictly obey Shadowrocket direct
       !/raw\.githubusercontent\.com\/Noklll\/shadowrocket-adblock-suite\/main\//.test(content),
       `${rel} must not contain stale /main/ raw URLs; expected /initial-suite/`
     );
+    assert.ok(!/\bmitm\s*=\s*false\b/i.test(content), `${rel} must not contain conflicting mitm = false`);
     for (const rawMatch of content.matchAll(/https:\/\/raw\.githubusercontent\.com\/Noklll\/shadowrocket-adblock-suite\/([^\s,"']+)/g)) {
       const urlRest = rawMatch[1];
       assert.ok(
@@ -368,6 +474,136 @@ test("SGModule Validation: All .sgmodule files strictly obey Shadowrocket direct
       assert.ok(fs.existsSync(localTarget), `${rel} references missing file in repo tree: ${urlRest}`);
     }
     assert.ok(hasMitm, `${rel} must define a scoped [MITM] section`);
+    assert.ok(mitmEnableTrue, `${rel} [MITM] must set enable = true`);
+    assert.ok(mitmH2True, `${rel} [MITM] must set h2 = true`);
+    assert.ok(mitmHosts.length > 0, `${rel} [MITM] must define hostname = %APPEND%, ...`);
+  }
+});
+
+test("MITM, Telemetry Rejection & QUIC UDP Fallback Parity Across All 11 Apps & Base Config", () => {
+  const allInOnePath = path.join(ROOT_DIR, "modules", "all-in-one.sgmodule");
+  const allInOneContent = fs.readFileSync(allInOnePath, "utf8");
+  const allInOneMitmLine = allInOneContent.split(/\r?\n/).find((l) => /^hostname\s*=/.test(l.trim()));
+  assert.ok(allInOneMitmLine, "all-in-one.sgmodule missing [MITM] hostname line");
+  const allInOneMitmRegexes = allInOneMitmLine
+    .replace(/^hostname\s*=\s*%APPEND%,\s+/, "")
+    .split(",")
+    .map((h) => h.trim())
+    .filter(Boolean)
+    .map(wildcardToRegex);
+  const allInOneUdpMatchers = extractQuicUdpMatchers(allInOneContent);
+
+  const appHostsMap = [
+    { appModule: "youtube-adblock.sgmodule", host: "rr1---sn-a5mekn6z.googlevideo.com" },
+    { appModule: "youtube-adblock.sgmodule", host: "youtubei.googleapis.com" },
+    { appModule: "youtube-adblock.sgmodule", host: "www.youtube.com" },
+    { appModule: "youtube-adblock.sgmodule", host: "music.youtube.com" },
+    { appModule: "youtube-adblock.sgmodule", host: "m.youtube.com" },
+    { appModule: "youtube-adblock.sgmodule", host: "s.youtube.com" },
+    { appModule: "spotify-adblock.sgmodule", host: "spclient.wg.spotify.com" },
+    { appModule: "spotify-adblock.sgmodule", host: "spclient.spotify.com" },
+    { appModule: "spotify-adblock.sgmodule", host: "gae2-spclient.spotify.com" },
+    { appModule: "spotify-adblock.sgmodule", host: "ap-gae2.spclient.spotify.com" },
+    { appModule: "soundcloud-adblock.sgmodule", host: "api-mobile.soundcloud.com" },
+    { appModule: "alight-motion.sgmodule", host: "us-central1-alight-creative.cloudfunctions.net" },
+    { appModule: "picsart.sgmodule", host: "api.picsart.com" },
+    { appModule: "wink.sgmodule", host: "api-sub.meitu.com" },
+    { appModule: "truecaller.sgmodule", host: "premium.truecaller.com" },
+    { appModule: "truecaller.sgmodule", host: "premium-noneu.truecaller.com" },
+    { appModule: "kinemaster.sgmodule", host: "api-account.kinemasters.com" },
+    { appModule: "camscanner.sgmodule", host: "api.intsig.net" },
+    { appModule: "camscanner.sgmodule", host: "api-cs02.intsig.net" },
+    { appModule: "beautyplus.sgmodule", host: "api.mr.pixocial.com" },
+    { appModule: "beautyplus.sgmodule", host: "newbeee-api.beautyplus.com" },
+    { appModule: "locket-revenuecat.sgmodule", host: "api.revenuecat.com" }
+  ];
+
+  const appCache = new Map();
+  for (const { appModule, host } of appHostsMap) {
+    assert.ok(
+      allInOneMitmRegexes.some((re) => re.test(host)),
+      `all-in-one.sgmodule [MITM] failed to cover ${host}`
+    );
+    assert.ok(
+      allInOneUdpMatchers.some((fn) => fn(host)),
+      `all-in-one.sgmodule [Rule] missing QUIC PROTOCOL,UDP reject for ${host}`
+    );
+
+    if (!appCache.has(appModule)) {
+      const appContent = fs.readFileSync(path.join(ROOT_DIR, "modules", "apps", appModule), "utf8");
+      const mitmLine = appContent.split(/\r?\n/).find((l) => /^hostname\s*=/.test(l.trim()));
+      assert.ok(mitmLine, `${appModule} missing [MITM] hostname line`);
+      const mitmRegexes = mitmLine
+        .replace(/^hostname\s*=\s*%APPEND%,\s+/, "")
+        .split(",")
+        .map((h) => h.trim())
+        .filter(Boolean)
+        .map(wildcardToRegex);
+      const udpMatchers = extractQuicUdpMatchers(appContent);
+      appCache.set(appModule, { content: appContent, mitmRegexes, udpMatchers });
+    }
+
+    const parsedApp = appCache.get(appModule);
+    assert.ok(
+      parsedApp.mitmRegexes.some((re) => re.test(host)),
+      `${appModule} [MITM] failed to cover ${host}`
+    );
+    assert.ok(
+      parsedApp.udpMatchers.some((fn) => fn(host)),
+      `${appModule} [Rule] missing QUIC PROTOCOL,UDP reject for ${host}`
+    );
+  }
+
+  // Verify Firebase / Google telemetry domains are rejected in all-in-one, all 11 core modules, and base conf
+  const requiredTelemetryHosts = [
+    "DOMAIN-SUFFIX,app-analytics-services.com,REJECT-NO-DROP",
+    "DOMAIN-SUFFIX,app-analytics-services-att.com,REJECT-NO-DROP",
+    "DOMAIN-SUFFIX,app-measurement.com,REJECT-NO-DROP"
+  ];
+  for (const ruleLine of requiredTelemetryHosts) {
+    assert.ok(allInOneContent.includes(ruleLine), `all-in-one.sgmodule missing telemetry rule: ${ruleLine}`);
+    for (const [appName, parsed] of appCache.entries()) {
+      assert.ok(parsed.content.includes(ruleLine), `${appName} missing telemetry rule: ${ruleLine}`);
+    }
+  }
+
+  // Validate clean conf/shadowrocket-base.conf template
+  const baseConfPath = path.join(ROOT_DIR, "conf", "shadowrocket-base.conf");
+  assert.ok(fs.existsSync(baseConfPath), "conf/shadowrocket-base.conf must exist");
+  const baseConf = fs.readFileSync(baseConfPath, "utf8");
+  assert.match(baseConf, /^\[General\]$/m);
+  assert.match(baseConf, /^\[Rule\]$/m);
+  assert.match(baseConf, /^\[MITM\]$/m);
+  assert.match(baseConf, /^enable\s*=\s*true$/m);
+  assert.match(baseConf, /^h2\s*=\s*true$/m);
+  assert.ok(!/\bmitm\s*=\s*false\b/i.test(baseConf));
+  assert.ok(!/\benable\s*=\s*false\b/i.test(baseConf));
+
+  const baseRuleLines = [];
+  let inBaseRuleSection = false;
+  for (const rawLine of baseConf.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    if (/^\[.+\]$/.test(trimmed)) {
+      inBaseRuleSection = trimmed === "[Rule]";
+      continue;
+    }
+    if (inBaseRuleSection) baseRuleLines.push(trimmed);
+  }
+  const finalIdx = baseRuleLines.indexOf("FINAL,DIRECT");
+  assert.ok(finalIdx > 0 && finalIdx === baseRuleLines.length - 1, "shadowrocket-base.conf must define FINAL,DIRECT as the last [Rule]");
+  for (const expectedRule of [
+    "RULE-SET,https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/rules/adblock-mobile.list,REJECT-NO-DROP",
+    ...requiredTelemetryHosts
+  ]) {
+    const ruleIdx = baseRuleLines.indexOf(expectedRule);
+    assert.ok(ruleIdx >= 0 && ruleIdx < finalIdx, `shadowrocket-base.conf must place ${expectedRule} before FINAL,DIRECT`);
+  }
+  for (const rawMatch of baseConf.matchAll(/https:\/\/raw\.githubusercontent\.com\/Noklll\/shadowrocket-adblock-suite\/([^\s,"']+)/g)) {
+    const urlRest = rawMatch[1];
+    assert.ok(urlRest.startsWith("initial-suite/"), `shadowrocket-base.conf raw URL must target initial-suite: ${rawMatch[0]}`);
+    const localTarget = path.join(ROOT_DIR, urlRest.slice("initial-suite/".length));
+    assert.ok(fs.existsSync(localTarget), `shadowrocket-base.conf references missing file: ${urlRest}`);
   }
 });
 
@@ -382,6 +618,7 @@ test("YouTube & YouTube Music Background Playback Configuration: Required endpoi
     const content = fs.readFileSync(modPath, "utf8");
     assert.match(content, /^AND,\(\(DOMAIN,music\.youtube\.com\),\(PROTOCOL,UDP\)\),REJECT$/m, `${rel} missing music.youtube.com QUIC UDP reject`);
     assert.match(content, /^hostname\s*=\s*%APPEND%,.*\bmusic\.youtube\.com\b/m, `${rel} missing music.youtube.com in [MITM]`);
+    assert.match(content, /^hostname\s*=\s*%APPEND%,.*\bm\.youtube\.com\b/m, `${rel} missing m.youtube.com in [MITM]`);
 
     const respLine = content.split(/\r?\n/).find((l) => l.startsWith("youtube-response = "));
     assert.ok(respLine, `${rel} missing youtube-response [Script] entry`);
@@ -403,6 +640,7 @@ test("YouTube & YouTube Music Background Playback Configuration: Required endpoi
       "https://youtubei.googleapis.com/youtubei/v1/reel/reel_watch_sequence?prettyPrint=false",
       "https://music.youtube.com/youtubei/v1/player?prettyPrint=false",
       "https://music.youtube.com/youtubei/v1/get_watch",
+      "https://m.youtube.com/youtubei/v1/player",
       "https://www.youtube.com/youtubei/v1/player"
     ];
     for (const url of requiredEndpoints) {

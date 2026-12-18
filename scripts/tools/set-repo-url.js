@@ -23,16 +23,17 @@ if (!targetBase || !/^https?:\/\/[^\s]+$/i.test(targetBase)) {
 }
 
 const rootDir = path.resolve(__dirname, "..", "..");
-const moduleDirs = [
+const targetDirs = [
+  path.join(rootDir, "conf"),
   path.join(rootDir, "modules"),
   path.join(rootDir, "modules", "apps")
 ];
 
 let updatedCount = 0;
-for (const dir of moduleDirs) {
+for (const dir of targetDirs) {
   if (!fs.existsSync(dir)) continue;
   for (const entry of fs.readdirSync(dir)) {
-    if (!entry.endsWith(".sgmodule")) continue;
+    if (!entry.endsWith(".sgmodule") && !entry.endsWith(".conf")) continue;
     const fullPath = path.join(dir, entry);
     const original = fs.readFileSync(fullPath, "utf8");
     const replaced = original.replace(

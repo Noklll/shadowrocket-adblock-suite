@@ -9,7 +9,7 @@ Production-grade, modular **Shadowrocket (`.sgmodule`) + Ruleset (`.list`) + Jav
 | Layer | Shadowrocket Section | Engineering Purpose |
 | :--- | :--- | :--- |
 | **Layer 1** | `[Rule]` + `rules/adblock-mobile.list` | Blocks mobile ad SDKs (DoubleClick, Google AdServices/IMA, AppLovin, Unity Ads, IronSource, Pangle/ByteDance, Meta Audience Network, Mintegral, Vungle, AdsWizz) and app telemetry domains at the DNS/socket layer using `REJECT-NO-DROP` so SDKs receive immediate TCP RST / ICMP unreachable instead of spinning in battery-draining timeout retry loops. Deep-link (`branch.io`, `app.link`) and push (`onesignal.com`) hosts are intentionally preserved. |
-| **Layer 2** | `[Rule]` (`AND` + `PROTOCOL,UDP`) | Rejects UDP/443 QUIC (`HTTP/3`) traffic only on domains requiring HTTPS MITM inspection (`googlevideo.com`, `youtubei.googleapis.com`, `www.youtube.com`, `s.youtube.com`, `spotify.com`, `api-mobile.soundcloud.com`, `us-central1-alight-creative.cloudfunctions.net`, `api.picsart.com`) so clients fall back cleanly to TCP/HTTP2. |
+| **Layer 2** | `[Rule]` (`AND` + `PROTOCOL,UDP`) | Rejects UDP/443 QUIC (`HTTP/3`) traffic across all 11 core MITM-inspected apps (`googlevideo.com`, `youtubei.googleapis.com`, `www`/`music`/`m`/`s.youtube.com`, `spotify.com`, `api-mobile.soundcloud.com`, `us-central1-alight-creative.cloudfunctions.net`, `api.picsart.com`, `api-sub.meitu.com`, `premium*.truecaller.com`, `api-account.kinemasters.com`, `intsig.net`, `api.mr.pixocial.com`, `newbeee-api.beautyplus.com`, `api.revenuecat.com`) so clients fall back cleanly to TCP/HTTP2. |
 | **Layer 3** | `[URL Rewrite]` & `[Map Local]` | Short-circuits ad-serving and telemetry endpoints (`pagead`, `ptracking`, `api/stats/ads`, `qoe?adcontext=`, `initplayback` `&oad`, `/youtubei/v1/(player/)?ad_break`, `ctier=L` 302 redirects, splash/campaign endpoints) with instant `reject-200` or schema-valid `200` JSON mock payloads so media players and SDKs never stall. |
 | **Layer 4** | `[Header Rewrite]` | Strips conditional cache headers (`If-None-Match`, `If-Modified-Since`, `X-RevenueCat-ETag`) natively in Shadowrocket's C++ HTTP engine so servers return fresh `200` bodies instead of `304 Not Modified`—eliminating redundant JS header-deletion scripts (`deleteHeader.js`). |
 | **Layer 5** | `[Script]` (`scripts/request/` & `scripts/response/`) | Zero-dependency, fail-safe JSC scripts wrapped in `try/catch` with `$done({})` fallback and **dirty-flag optimization** (skipping `JSON.stringify` when payloads are already clean to save Network Extension RAM and battery). |
@@ -20,10 +20,12 @@ Production-grade, modular **Shadowrocket (`.sgmodule`) + Ruleset (`.list`) + Jav
 
 ```text
 .
+├── conf/
+│   └── shadowrocket-base.conf              # Clean optional base .conf (MITM enabled, no CA secrets)
 ├── modules/
 │   ├── all-in-one.sgmodule                 # Unified module covering all 11 core target apps
 │   └── apps/
-│       ├── youtube-adblock.sgmodule        # 1. YouTube (googlevideo, youtubei, www/s.youtube)
+│       ├── youtube-adblock.sgmodule        # 1. YouTube & YouTube Music (googlevideo, youtubei, www/music/m/s.youtube)
 │       ├── spotify-adblock.sgmodule        # 2. Spotify (spclient.wg.spotify.com, *spclient.spotify.com)
 │       ├── soundcloud-adblock.sgmodule     # 3. SoundCloud (api-mobile.soundcloud.com)
 │       ├── alight-motion.sgmodule          # 4. Alight Motion (us-central1-alight-creative.cloudfunctions.net)
@@ -72,6 +74,10 @@ Production-grade, modular **Shadowrocket (`.sgmodule`) + Ruleset (`.list`) + Jav
   ```text
   https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/modules/all-in-one.sgmodule
   ```
+- **Clean Base Configuration Template (Optional):**
+  ```text
+  https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/conf/shadowrocket-base.conf
+  ```
 - **Standalone Mobile Ad Ruleset (`RULE-SET`):**
   ```text
   https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/rules/adblock-mobile.list
@@ -85,7 +91,7 @@ Production-grade, modular **Shadowrocket (`.sgmodule`) + Ruleset (`.list`) + Jav
 > **Security Rule:** Never import a module or `.conf` file containing hardcoded `ca-p12` or `ca-passphrase` credentials. Always generate your own private CA key locally on your iOS device so the private key never leaves your iPhone/iPad Keychain.
 
 1. Open **Shadowrocket** -> **Config** tab -> tap **`ⓘ`** next to your active configuration.
-2. Scroll down to **HTTPS Decryption** and toggle it **ON**.
+2. Scroll down to **HTTPS Decryption**, toggle it **ON**, and enable **MitM over HTTP/2** (every `.sgmodule` in this suite also sets `[MITM] enable = true` and `h2 = true`).
 3. Tap **Generate New CA Certificate** -> tap **Install Certificate** (Safari will prompt to download a `.mobileconfig` profile; tap **Allow**).
 4. Open iOS **Settings** -> **General** -> **VPN & Device Management** -> tap the downloaded **Shadowrocket** profile -> tap **Install** and enter your device passcode.
 5. Open iOS **Settings** -> **General** -> **About** -> scroll to the bottom -> **Certificate Trust Settings** -> toggle **Enable Full Trust for Root Certificates** **ON** for your Shadowrocket CA.
@@ -97,11 +103,18 @@ Production-grade, modular **Shadowrocket (`.sgmodule`) + Ruleset (`.list`) + Jav
    - **Full Suite (Recommended):** Paste `https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/modules/all-in-one.sgmodule`.
    - **Selective Per-App Mode:** Instead of `all-in-one.sgmodule`, import only the individual `modules/apps/<app>.sgmodule` files you want (e.g., `https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/modules/apps/youtube-adblock.sgmodule`) and toggle them independently in the **Module** list.
    - **Optional Sub-Store:** Import `modules/apps/sub-store.sgmodule` only if you actively use `https://sub.store` / `https://sub.xream.eu.org` for subscription management.
-3. *(Optional)* To use `rules/adblock-mobile.list` directly inside any custom `.conf` profile without modules:
+3. *(Optional)* To use `rules/adblock-mobile.list` directly inside any custom `.conf` profile without modules (or import `conf/shadowrocket-base.conf` as a fresh base config):
    ```ini
    [Rule]
    RULE-SET,https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/rules/adblock-mobile.list,REJECT-NO-DROP
    ```
+
+### Troubleshooting (`rule manager mitm disable` & `FINAL,DIRECT`)
+If your Shadowrocket PacketTunnel log shows `rule manager mitm disable` or `FINAL,DIRECT` on API/telemetry hosts:
+1. **Update & Re-compile Config:** In **Config -> Module**, swipe left on `all-in-one` and tap **Update**, then tap your active `.conf` file -> **Use Config** (`Compile`) so Shadowrocket refreshes remote rulesets/scripts and applies `[MITM] enable = true` + `h2 = true`.
+2. **Verify Local CA Trust:** `rule manager mitm disable` also triggers if HTTPS Decryption lacks an installed/trusted local CA certificate under **iOS Settings -> General -> About -> Certificate Trust Settings**. Generating and trusting your CA once in Step 1 clears it permanently.
+3. **Verify Global Routing:** Set **Home -> Global Routing** to **Config** (module `[Rule]` and `[URL Rewrite]` rules only run in `Config` routing mode).
+4. **How `youtubei.googleapis.com` Appears in Logs:** Seeing `youtubei.googleapis.com` route via `DIRECT` or `PROXY` on TCP/443 is expected—routing rules decide *where* TCP connects, while `[MITM]` + `[Script]` / `[URL Rewrite]` / `[Map Local]` decrypt and filter the HTTPS payloads *inside* that connection. Pure telemetry domains such as `app-analytics-services.com` and `app-measurement.com` match `[Rule]` `REJECT-NO-DROP` before ever reaching `FINAL,DIRECT`.
 
 ### Optional: Self-Hosting a Fork
 If you fork this repository under another GitHub account or mirror it on jsDelivr, rewrite all raw script/ruleset URLs across every `.sgmodule` file in one command:

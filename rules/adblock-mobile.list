@@ -33,9 +33,14 @@ DOMAIN,static.doubleclick.net
 DOMAIN,adclick.g.doubleclick.net
 DOMAIN,cm.g.doubleclick.net
 DOMAIN,mediavisor.doubleclick.net
-DOMAIN,app-measurement.com
-DOMAIN,firebase-settings.crashlytics.com
+DOMAIN-SUFFIX,app-measurement.com
+DOMAIN-SUFFIX,app-analytics-services.com
+DOMAIN-SUFFIX,app-analytics-services-att.com
+DOMAIN-SUFFIX,google-analytics.com
+DOMAIN-SUFFIX,crashlytics.com
 DOMAIN,crashlyticsreports-pa.googleapis.com
+DOMAIN,firebaselogging.googleapis.com
+DOMAIN,firebaselogging-pa.googleapis.com
 DOMAIN-KEYWORD,adservice.google.
 
 # --- 2. YouTube Dedicated Ad & Telemetry Hosts ---
@@ -89,6 +94,9 @@ DOMAIN,outcome-ssp.supersonicads.com
 # --- 7. Pangle / ByteDance / TikTok Audience Network ---
 DOMAIN-SUFFIX,pangle.io
 DOMAIN-SUFFIX,pangleglobal.com
+DOMAIN-SUFFIX,tiktokpangle.us
+DOMAIN-SUFFIX,pangolin-sdk-toutiao.com
+DOMAIN-SUFFIX,pglstatp-toutiao.com
 DOMAIN-SUFFIX,byteoversea.com
 DOMAIN,ad.zijieapi.com
 DOMAIN,ads3-normal-lq.zijieapi.com
@@ -151,6 +159,10 @@ DOMAIN-SUFFIX,sentry.io
 DOMAIN-SUFFIX,scorecardresearch.com
 DOMAIN-SUFFIX,moatads.com
 DOMAIN-SUFFIX,iasds01.com
+DOMAIN-SUFFIX,doubleverify.com
+DOMAIN-SUFFIX,amazon-adsystem.com
+DOMAIN-SUFFIX,adsrvr.org
+DOMAIN-SUFFIX,adnxs.com
 DOMAIN-SUFFIX,criteo.com
 DOMAIN-SUFFIX,criteo.net
 DOMAIN-SUFFIX,taboola.com
@@ -165,8 +177,9 @@ DOMAIN-SUFFIX,advertising.com
 # --- 13. Target App Specific Ad & Telemetry Endpoints ---
 # Meitu / Wink / BeautyPlus (Pixocial)
 DOMAIN,adui.tg.meitu.com
+DOMAIN,adui.tg.pix-int.com
 DOMAIN,rabbit.tg.meitu.com
-DOMAIN,mdc.meitustat.com
+DOMAIN-SUFFIX,meitustat.com
 DOMAIN,stat.meitu.com
 DOMAIN,ad.pixocial.com
 DOMAIN,stat.pixocial.com

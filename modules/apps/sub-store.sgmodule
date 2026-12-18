@@ -15,4 +15,6 @@ sub-store-simple = type=http-request,pattern=^https?:\/\/sub\.store(?:\/(?!(?:do
 sub-store-cron-sync = type=cron,cronexp="55 23 * * *",wake-system=1,timeout=120,script-path=https://github.com/sub-store-org/Sub-Store/releases/latest/download/cron-sync-artifacts.min.js
 
 [MITM]
+enable = true
+h2 = true
 hostname = %APPEND%, sub.store

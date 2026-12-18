@@ -16,7 +16,7 @@ DOMAIN-SUFFIX,googleadservices.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,googlesyndication.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,googletagservices.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,admob.com,REJECT-NO-DROP
-DOMAIN,adservice.google.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,adservice.google.com,REJECT-NO-DROP
 DOMAIN-KEYWORD,adservice.google.,REJECT-NO-DROP
 DOMAIN,imasdk.googleapis.com,REJECT-NO-DROP
 DOMAIN,pagead2.googlesyndication.com,REJECT-NO-DROP
@@ -24,6 +24,18 @@ DOMAIN,tpc.googlesyndication.com,REJECT-NO-DROP
 DOMAIN,googleads.g.doubleclick.net,REJECT-NO-DROP
 DOMAIN,pubads.g.doubleclick.net,REJECT-NO-DROP
 DOMAIN,securepubads.g.doubleclick.net,REJECT-NO-DROP
+DOMAIN-SUFFIX,app-analytics-services.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,app-analytics-services-att.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,app-measurement.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,google-analytics.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,crashlytics.com,REJECT-NO-DROP
+DOMAIN,crashlyticsreports-pa.googleapis.com,REJECT-NO-DROP
+DOMAIN,firebaselogging.googleapis.com,REJECT-NO-DROP
+DOMAIN,firebaselogging-pa.googleapis.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,amazon-adsystem.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,doubleverify.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,adsrvr.org,REJECT-NO-DROP
+DOMAIN-SUFFIX,adnxs.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,applovin.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,applvn.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,unityads.unity3d.com,REJECT-NO-DROP
@@ -32,6 +44,9 @@ DOMAIN-SUFFIX,ironsrc.net,REJECT-NO-DROP
 DOMAIN-SUFFIX,supersonicads.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,pangle.io,REJECT-NO-DROP
 DOMAIN-SUFFIX,pangleglobal.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,tiktokpangle.us,REJECT-NO-DROP
+DOMAIN-SUFFIX,pangolin-sdk-toutiao.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,pglstatp-toutiao.com,REJECT-NO-DROP
 DOMAIN,an.facebook.com,REJECT-NO-DROP
 DOMAIN,ads.facebook.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,mintegral.com,REJECT-NO-DROP
@@ -70,8 +85,9 @@ DOMAIN,telemetry.soundcloud.com,REJECT-NO-DROP
 DOMAIN,eventlogger.soundcloud.com,REJECT-NO-DROP
 DOMAIN,analytics.picsart.com,REJECT-NO-DROP
 DOMAIN,adui.tg.meitu.com,REJECT-NO-DROP
+DOMAIN,adui.tg.pix-int.com,REJECT-NO-DROP
 DOMAIN,rabbit.tg.meitu.com,REJECT-NO-DROP
-DOMAIN,mdc.meitustat.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,meitustat.com,REJECT-NO-DROP
 DOMAIN,stat.meitu.com,REJECT-NO-DROP
 DOMAIN,ad.pixocial.com,REJECT-NO-DROP
 DOMAIN,stat.pixocial.com,REJECT-NO-DROP
@@ -95,11 +111,19 @@ AND,((DOMAIN-SUFFIX,googlevideo.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,youtubei.googleapis.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,www.youtube.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,music.youtube.com),(PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,m.youtube.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,s.youtube.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,api-mobile.soundcloud.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,us-central1-alight-creative.cloudfunctions.net),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,api.picsart.com),(PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,api-sub.meitu.com),(PROTOCOL,UDP)),REJECT
+AND,((DOMAIN-SUFFIX,truecaller.com),(DOMAIN-KEYWORD,premium),(PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,api-account.kinemasters.com),(PROTOCOL,UDP)),REJECT
+AND,((DOMAIN-SUFFIX,intsig.net),(PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,api.mr.pixocial.com),(PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,newbeee-api.beautyplus.com),(PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,api.revenuecat.com),(PROTOCOL,UDP)),REJECT
 
 [Header Rewrite]
 # ==============================================================================
@@ -107,8 +131,8 @@ AND,((DOMAIN,api.picsart.com),(PROTOCOL,UDP)),REJECT
 # Replaces redundant JS header-deletion scripts (e.g., RevenueCat deleteHeader.js).
 # ==============================================================================
 # YouTube & YouTube Music
-http-request ^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music)\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|guide|get_watch|account\/get_setting)(?:\?[^#\s]*)?$ header-del If-None-Match
-http-request ^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music)\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|guide|get_watch|account\/get_setting)(?:\?[^#\s]*)?$ header-del if-none-match
+http-request ^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|m|music)\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|guide|get_watch|account\/get_setting)(?:\?[^#\s]*)?$ header-del If-None-Match
+http-request ^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|m|music)\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|guide|get_watch|account\/get_setting)(?:\?[^#\s]*)?$ header-del if-none-match
 
 # Spotify
 http-request ^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:user-customization-service\/v1\/customize|bootstrap\/v1\/bootstrap|home-dac-viewservice\/v1\/view)(?:\?[^#\s]*)?$ header-del If-None-Match
@@ -184,8 +208,8 @@ http-request ^https?:\/\/api\.revenuecat\.com\/(?:v\d+|[a-z0-9_-]+\/v\d+)\/(rece
 # Layer 3B: Map Local Mock Responses (Skips Upstream Request Entirely)
 # ==============================================================================
 # YouTube & YouTube Music Mid-Roll ad_break & InnerTube log_event
-^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music)\.youtube\.com)\/youtubei\/v1\/(?:player\/)?ad_break(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
-^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music|s)\.youtube\.com)\/youtubei\/v1\/(?:log_event|att\/log)(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
+^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|m|music)\.youtube\.com)\/youtubei\/v1\/(?:player\/)?ad_break(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
+^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|m|music|s)\.youtube\.com)\/youtubei\/v1\/(?:log_event|att\/log)(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
 
 # Spotify Ad Slots & Pendragon Promo Messages
 ^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:ads\/v\d+\/ads|pendragon\/v\d+\/messages)(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
@@ -222,8 +246,8 @@ http-request ^https?:\/\/api\.revenuecat\.com\/(?:v\d+|[a-z0-9_-]+\/v\d+)\/(rece
 # Layer 5: Fault-Tolerant JavaScriptCore (JSC) Request & Response Sanitizers
 # ==============================================================================
 # 1. YouTube & YouTube Music (AdBlock + Background Playback + PiP)
-youtube-request = type=http-request,pattern=^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music)\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|get_watch|reel\/reel_watch_sequence)(?:\?[^#\s]*)?$,requires-body=1,max-size=1048576,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/request/youtube-request.js,argument="lang=en&forceLocale=false&captionLang=en&stripAdSignals=true&debug=false"
-youtube-response = type=http-response,pattern=^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music)\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch|(?:player\/)?ad_break)(?:\?[^#\s]*)?$,requires-body=1,max-size=-1,binary-body-mode=1,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/youtube-response.js,argument="lang=en&lyricLang=en&captionLang=en&backgroundPlay=true&enablePiP=true&blockUpload=true&blockImmersive=true&blockShorts=false&protoWireFilter=true&debug=false"
+youtube-request = type=http-request,pattern=^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|m|music)\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|get_watch|reel\/reel_watch_sequence)(?:\?[^#\s]*)?$,requires-body=1,max-size=1048576,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/request/youtube-request.js,argument="lang=en&forceLocale=false&captionLang=en&stripAdSignals=true&debug=false"
+youtube-response = type=http-response,pattern=^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|m|music)\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch|(?:player\/)?ad_break)(?:\?[^#\s]*)?$,requires-body=1,max-size=-1,binary-body-mode=1,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/youtube-response.js,argument="lang=en&lyricLang=en&captionLang=en&backgroundPlay=true&enablePiP=true&blockUpload=true&blockImmersive=true&blockShorts=false&protoWireFilter=true&debug=false"
 
 # 2. Spotify
 spotify-request = type=http-request,pattern=^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:user-customization-service|bootstrap|home-dac-viewservice|dac-api)\/[^#\s]*$,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/request/spotify-request.js,argument="lang=auto&debug=false"
@@ -257,4 +281,6 @@ beautyplus-response = type=http-response,pattern=^https?:\/\/(?:api\.mr\.pixocia
 revenuecat-response = type=http-response,pattern=^https?:\/\/api\.revenuecat\.com\/(?:v\d+|[a-z0-9_-]+\/v\d+)\/(receipts|subscribers\/[^/?#\s]+)\/?$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/revenuecat-response.js,argument="stripTrackingAttrs=true&stripPaywallUpsells=true&debug=false"
 
 [MITM]
-hostname = %APPEND%, *.googlevideo.com, youtubei.googleapis.com, www.youtube.com, music.youtube.com, s.youtube.com, spclient.wg.spotify.com, *spclient.spotify.com, api-mobile.soundcloud.com, us-central1-alight-creative.cloudfunctions.net, api.picsart.com, api-sub.meitu.com, premium*.truecaller.com, api-account.kinemasters.com, api.intsig.net, api-cs*.intsig.net, api.mr.pixocial.com, newbeee-api.beautyplus.com, api.revenuecat.com
+enable = true
+h2 = true
+hostname = %APPEND%, *.googlevideo.com, youtubei.googleapis.com, www.youtube.com, music.youtube.com, m.youtube.com, s.youtube.com, spclient.wg.spotify.com, spclient.spotify.com, *.spclient.spotify.com, *-spclient.spotify.com, *spclient.spotify.com, api-mobile.soundcloud.com, us-central1-alight-creative.cloudfunctions.net, api.picsart.com, api-sub.meitu.com, premium.truecaller.com, premium-*.truecaller.com, premium*.truecaller.com, api-account.kinemasters.com, api.intsig.net, api-cs.intsig.net, api-cs*.intsig.net, api.mr.pixocial.com, newbeee-api.beautyplus.com, api.revenuecat.com

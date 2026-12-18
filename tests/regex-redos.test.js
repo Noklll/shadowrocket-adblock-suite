@@ -129,7 +129,7 @@ test("Regex Accuracy: RevenueCat pattern matches valid receipts/subscribers and 
 test("Regex Accuracy: YouTube ad, QoE, ad_break, and ctier=L URL rewrites preserve real videoplayback streams", () => {
   const oadRegex = /^https?:\/\/[\w-]+\.googlevideo\.com\/(?!dclk_video_ads|videoplayback\?)[^?#\s]*\?(?:[^&#\s]*&)*oad(?:[=&]|$)/;
   const ctierRegex = /^(https?:\/\/[\w-]+\.googlevideo\.com\/(?!dclk_video_ads)(?:(?!&ctier=L)[^\s])+?)&ctier=L(&(?:(?!,ctier,)[^\s])+),ctier,([^\s]+)$/;
-  const adBreakRegex = /^https?:\/\/(?:youtubei\.googleapis\.com|www\.youtube\.com)\/youtubei\/v1\/(?:player\/)?ad_break(?:[/?#]|$)/;
+  const adBreakRegex = /^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|m|music)\.youtube\.com)\/youtubei\/v1\/(?:player\/)?ad_break(?:[/?#]|$)/;
   const qoeAdRegex = /^https?:\/\/s\.youtube\.com\/api\/stats\/qoe\?(?:[^&#\s]*&)*adcontext=/;
 
   // 1. initplayback with &oad matches, while real videoplayback?... does NOT get blocked!
@@ -147,9 +147,11 @@ test("Regex Accuracy: YouTube ad, QoE, ad_break, and ctier=L URL rewrites preser
     "https://rr2---sn-ab5l6nzk.googlevideo.com/videoplayback?expire=123&ip=1.2.3.4L,mh=zz"
   );
 
-  // 3. Both legacy /ad_break and 2026 mid-roll /player/ad_break match
+  // 3. Both legacy /ad_break and 2026 mid-roll /player/ad_break match across www/m/music/youtubei
   assert.ok(adBreakRegex.test("https://youtubei.googleapis.com/youtubei/v1/ad_break?key=AIza123"));
   assert.ok(adBreakRegex.test("https://youtubei.googleapis.com/youtubei/v1/player/ad_break?prettyPrint=false"));
+  assert.ok(adBreakRegex.test("https://m.youtube.com/youtubei/v1/player/ad_break?prettyPrint=false"));
+  assert.ok(adBreakRegex.test("https://music.youtube.com/youtubei/v1/ad_break"));
   assert.ok(!adBreakRegex.test("https://youtubei.googleapis.com/youtubei/v1/player?key=AIza123"));
 
   // 4. QoE stats only blocked when adcontext= parameter is present

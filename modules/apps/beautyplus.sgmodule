@@ -7,7 +7,15 @@
 DOMAIN,ad.pixocial.com,REJECT-NO-DROP
 DOMAIN,stat.pixocial.com,REJECT-NO-DROP
 DOMAIN,adui.tg.meitu.com,REJECT-NO-DROP
-DOMAIN,mdc.meitustat.com,REJECT-NO-DROP
+DOMAIN,adui.tg.pix-int.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,meitustat.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,app-analytics-services.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,app-analytics-services-att.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,app-measurement.com,REJECT-NO-DROP
+
+# Layer 2: QUIC / HTTP3 UDP fallback for BeautyPlus / Pixocial API hosts
+AND,((DOMAIN,api.mr.pixocial.com),(PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,newbeee-api.beautyplus.com),(PROTOCOL,UDP)),REJECT
 
 [Header Rewrite]
 # Layer 4: Strip ETag validators on BeautyPlus / Pixocial API hosts
@@ -27,4 +35,6 @@ http-request ^https?:\/\/(?:api\.mr\.pixocial\.com|newbeee-api\.beautyplus\.com)
 beautyplus-response = type=http-response,pattern=^https?:\/\/(?:api\.mr\.pixocial\.com|newbeee-api\.beautyplus\.com)\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/beautyplus-response.js,argument="blockPromos=true&debug=false"
 
 [MITM]
+enable = true
+h2 = true
 hostname = %APPEND%, api.mr.pixocial.com, newbeee-api.beautyplus.com
