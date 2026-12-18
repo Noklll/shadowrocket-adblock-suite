@@ -8,7 +8,7 @@
 # Uses REJECT-NO-DROP so mobile SDKs receive immediate TCP RST / ICMP unreachable
 # instead of stalling in SYN-timeout retry loops that drain iOS battery.
 # ==============================================================================
-RULE-SET,https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/rules/adblock-mobile.list,REJECT-NO-DROP
+RULE-SET,https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/rules/adblock-mobile.list,REJECT-NO-DROP
 
 # Core In-App Ad Networks (Inline high-priority rules for instant cold-start blocking)
 DOMAIN-SUFFIX,doubleclick.net,REJECT-NO-DROP
@@ -94,6 +94,7 @@ DOMAIN,e.revenuecat.com,REJECT-NO-DROP
 AND,((DOMAIN-SUFFIX,googlevideo.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,youtubei.googleapis.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,www.youtube.com),(PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,music.youtube.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,s.youtube.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,api-mobile.soundcloud.com),(PROTOCOL,UDP)),REJECT
@@ -105,9 +106,9 @@ AND,((DOMAIN,api.picsart.com),(PROTOCOL,UDP)),REJECT
 # Layer 4: Native Conditional Cache Header Stripping (Prevents 304 Not Modified)
 # Replaces redundant JS header-deletion scripts (e.g., RevenueCat deleteHeader.js).
 # ==============================================================================
-# YouTube
-http-request ^https?:\/\/(?:youtubei\.googleapis\.com|www\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|guide)(?:\?[^#\s]*)?$ header-del If-None-Match
-http-request ^https?:\/\/(?:youtubei\.googleapis\.com|www\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|guide)(?:\?[^#\s]*)?$ header-del if-none-match
+# YouTube & YouTube Music
+http-request ^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music)\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|guide|get_watch|account\/get_setting)(?:\?[^#\s]*)?$ header-del If-None-Match
+http-request ^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music)\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|guide|get_watch|account\/get_setting)(?:\?[^#\s]*)?$ header-del if-none-match
 
 # Spotify
 http-request ^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:user-customization-service\/v1\/customize|bootstrap\/v1\/bootstrap|home-dac-viewservice\/v1\/view)(?:\?[^#\s]*)?$ header-del If-None-Match
@@ -159,8 +160,8 @@ http-request ^https?:\/\/api\.revenuecat\.com\/(?:v\d+|[a-z0-9_-]+\/v\d+)\/(rece
 # YouTube Video Ad Delivery, PageAd, PTracking, QoE AdContext & ctier=L Redirect
 ^https?:\/\/[\w-]+\.googlevideo\.com\/(?!dclk_video_ads|videoplayback\?)[^?#\s]*\?(?:[^&#\s]*&)*oad(?:[=&]|$) _ reject-200
 ^https?:\/\/[\w-]+\.googlevideo\.com\/dclk_video_ads(?:[/?#]|$) _ reject-200
-^https?:\/\/(?:www|s|m)\.youtube\.com\/api\/stats\/ads(?:[/?#]|$) _ reject-200
-^https?:\/\/(?:www|s|m)\.youtube\.com\/(?:pagead|ptracking)(?:[/?#]|$) _ reject-200
+^https?:\/\/(?:www|s|m|music)\.youtube\.com\/api\/stats\/ads(?:[/?#]|$) _ reject-200
+^https?:\/\/(?:www|s|m|music)\.youtube\.com\/(?:pagead|ptracking)(?:[/?#]|$) _ reject-200
 ^https?:\/\/s\.youtube\.com\/api\/stats\/qoe\?(?:[^&#\s]*&)*adcontext= _ reject-200
 ^(https?:\/\/[\w-]+\.googlevideo\.com\/(?!dclk_video_ads)(?:(?!&ctier=L)[^\s])+?)&ctier=L(&(?:(?!,ctier,)[^\s])+),ctier,([^\s]+)$ $1$2$3 302
 
@@ -182,9 +183,9 @@ http-request ^https?:\/\/api\.revenuecat\.com\/(?:v\d+|[a-z0-9_-]+\/v\d+)\/(rece
 # ==============================================================================
 # Layer 3B: Map Local Mock Responses (Skips Upstream Request Entirely)
 # ==============================================================================
-# YouTube Mid-Roll ad_break & InnerTube log_event
-^https?:\/\/(?:youtubei\.googleapis\.com|www\.youtube\.com)\/youtubei\/v1\/(?:player\/)?ad_break(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
-^https?:\/\/(?:youtubei\.googleapis\.com|www\.youtube\.com|s\.youtube\.com)\/youtubei\/v1\/(?:log_event|att\/log)(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
+# YouTube & YouTube Music Mid-Roll ad_break & InnerTube log_event
+^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music)\.youtube\.com)\/youtubei\/v1\/(?:player\/)?ad_break(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
+^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music|s)\.youtube\.com)\/youtubei\/v1\/(?:log_event|att\/log)(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
 
 # Spotify Ad Slots & Pendragon Promo Messages
 ^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:ads\/v\d+\/ads|pendragon\/v\d+\/messages)(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
@@ -220,42 +221,40 @@ http-request ^https?:\/\/api\.revenuecat\.com\/(?:v\d+|[a-z0-9_-]+\/v\d+)\/(rece
 # ==============================================================================
 # Layer 5: Fault-Tolerant JavaScriptCore (JSC) Request & Response Sanitizers
 # ==============================================================================
-# 1. YouTube
-youtube-request = type=http-request,pattern=^https?:\/\/(?:youtubei\.googleapis\.com|www\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|reel\/reel_watch_sequence)(?:\?[^#\s]*)?$,requires-body=1,max-size=1048576,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/request/youtube-request.js,argument="lang=en&forceLocale=false&captionLang=en&stripAdSignals=true&debug=false"
-youtube-player-response = type=http-response,pattern=^https?:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/player(?:\?[^#\s]*)?$,requires-body=1,binary-body-mode=1,max-size=5242880,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/youtube-response.js,argument="lang=en&lyricLang=en&captionLang=en&blockUpload=true&blockImmersive=true&blockShorts=false&protoWireFilter=true&debug=false"
-youtube-json-response = type=http-response,pattern=^https?:\/\/(?:youtubei\.googleapis\.com|www\.youtube\.com)\/youtubei\/v1\/(?:browse|next|search|guide|reel\/reel_watch_sequence|(?:player\/)?ad_break)(?:\?[^#\s]*)?$,requires-body=1,max-size=5242880,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/youtube-response.js,argument="lang=en&lyricLang=en&captionLang=en&blockUpload=true&blockImmersive=true&blockShorts=false&debug=false"
-youtube-web-player-response = type=http-response,pattern=^https?:\/\/www\.youtube\.com\/youtubei\/v1\/player(?:\?[^#\s]*)?$,requires-body=1,max-size=5242880,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/youtube-response.js,argument="lang=en&lyricLang=en&captionLang=en&blockUpload=true&blockImmersive=true&blockShorts=false&debug=false"
+# 1. YouTube & YouTube Music (AdBlock + Background Playback + PiP)
+youtube-request = type=http-request,pattern=^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music)\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|get_watch|reel\/reel_watch_sequence)(?:\?[^#\s]*)?$,requires-body=1,max-size=1048576,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/request/youtube-request.js,argument="lang=en&forceLocale=false&captionLang=en&stripAdSignals=true&debug=false"
+youtube-response = type=http-response,pattern=^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music)\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch|(?:player\/)?ad_break)(?:\?[^#\s]*)?$,requires-body=1,max-size=-1,binary-body-mode=1,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/youtube-response.js,argument="lang=en&lyricLang=en&captionLang=en&backgroundPlay=true&enablePiP=true&blockUpload=true&blockImmersive=true&blockShorts=false&protoWireFilter=true&debug=false"
 
 # 2. Spotify
-spotify-request = type=http-request,pattern=^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:user-customization-service|bootstrap|home-dac-viewservice|dac-api)\/[^#\s]*$,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/request/spotify-request.js,argument="lang=auto&debug=false"
-spotify-response = type=http-response,pattern=^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:user-customization-service|bootstrap|home-dac-viewservice|dac-api|partner)\/[^#\s]*$,requires-body=1,max-size=3145728,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/spotify-response.js,argument="lyricLang=en&blockPromos=true&debug=false"
+spotify-request = type=http-request,pattern=^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:user-customization-service|bootstrap|home-dac-viewservice|dac-api)\/[^#\s]*$,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/request/spotify-request.js,argument="lang=auto&debug=false"
+spotify-response = type=http-response,pattern=^https?:\/\/(?:spclient\.wg\.spotify\.com|[a-z0-9.-]*spclient\.spotify\.com)(?::443)?\/(?:user-customization-service|bootstrap|home-dac-viewservice|dac-api|partner)\/[^#\s]*$,requires-body=1,max-size=3145728,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/spotify-response.js,argument="lyricLang=en&blockPromos=true&debug=false"
 
 # 3. SoundCloud
-soundcloud-response = type=http-response,pattern=^https?:\/\/api-mobile\.soundcloud\.com\/(?:stream|selections|discover|search|config|tracks)(?:[/?#][^#\s]*)?$,requires-body=1,max-size=3145728,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/soundcloud-response.js,argument="blockUpsell=true&debug=false"
+soundcloud-response = type=http-response,pattern=^https?:\/\/api-mobile\.soundcloud\.com\/(?:stream|selections|discover|search|config|tracks)(?:[/?#][^#\s]*)?$,requires-body=1,max-size=3145728,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/soundcloud-response.js,argument="blockUpsell=true&debug=false"
 
 # 4. Alight Motion
-alight-motion-response = type=http-response,pattern=^https?:\/\/us-central1-alight-creative\.cloudfunctions\.net\/[^?#\s]+(?:\?[^#\s]*)?$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/alight-motion-response.js,argument="blockPromos=true&debug=false"
+alight-motion-response = type=http-response,pattern=^https?:\/\/us-central1-alight-creative\.cloudfunctions\.net\/[^?#\s]+(?:\?[^#\s]*)?$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/alight-motion-response.js,argument="blockPromos=true&debug=false"
 
 # 5. PicsArt
-picsart-response = type=http-response,pattern=^https?:\/\/api\.picsart\.com\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/picsart-response.js,argument="blockPromos=true&debug=false"
+picsart-response = type=http-response,pattern=^https?:\/\/api\.picsart\.com\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/picsart-response.js,argument="blockPromos=true&debug=false"
 
 # 6. Wink
-wink-response = type=http-response,pattern=^https?:\/\/api-sub\.meitu\.com\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/wink-response.js,argument="blockPromos=true&debug=false"
+wink-response = type=http-response,pattern=^https?:\/\/api-sub\.meitu\.com\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/wink-response.js,argument="blockPromos=true&debug=false"
 
 # 7. Truecaller
-truecaller-response = type=http-response,pattern=^https?:\/\/premium[a-z0-9-]*\.truecaller\.com\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/truecaller-response.js,argument="blockPromos=true&debug=false"
+truecaller-response = type=http-response,pattern=^https?:\/\/premium[a-z0-9-]*\.truecaller\.com\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/truecaller-response.js,argument="blockPromos=true&debug=false"
 
 # 8. KineMaster
-kinemaster-response = type=http-response,pattern=^https?:\/\/api-account\.kinemasters\.com\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/kinemaster-response.js,argument="blockPromos=true&debug=false"
+kinemaster-response = type=http-response,pattern=^https?:\/\/api-account\.kinemasters\.com\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/kinemaster-response.js,argument="blockPromos=true&debug=false"
 
 # 9. CamScanner
-camscanner-response = type=http-response,pattern=^https?:\/\/(?:api|api-cs[a-z0-9-]*)\.intsig\.net\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/camscanner-response.js,argument="blockPromos=true&debug=false"
+camscanner-response = type=http-response,pattern=^https?:\/\/(?:api|api-cs[a-z0-9-]*)\.intsig\.net\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/camscanner-response.js,argument="blockPromos=true&debug=false"
 
 # 10. BeautyPlus
-beautyplus-response = type=http-response,pattern=^https?:\/\/(?:api\.mr\.pixocial\.com|newbeee-api\.beautyplus\.com)\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/beautyplus-response.js,argument="blockPromos=true&debug=false"
+beautyplus-response = type=http-response,pattern=^https?:\/\/(?:api\.mr\.pixocial\.com|newbeee-api\.beautyplus\.com)\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/beautyplus-response.js,argument="blockPromos=true&debug=false"
 
 # 11. Locket / RevenueCat
-revenuecat-response = type=http-response,pattern=^https?:\/\/api\.revenuecat\.com\/(?:v\d+|[a-z0-9_-]+\/v\d+)\/(receipts|subscribers\/[^/?#\s]+)\/?$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/revenuecat-response.js,argument="stripTrackingAttrs=true&stripPaywallUpsells=true&debug=false"
+revenuecat-response = type=http-response,pattern=^https?:\/\/api\.revenuecat\.com\/(?:v\d+|[a-z0-9_-]+\/v\d+)\/(receipts|subscribers\/[^/?#\s]+)\/?$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/revenuecat-response.js,argument="stripTrackingAttrs=true&stripPaywallUpsells=true&debug=false"
 
 [MITM]
-hostname = %APPEND%, *.googlevideo.com, youtubei.googleapis.com, www.youtube.com, s.youtube.com, spclient.wg.spotify.com, *spclient.spotify.com, api-mobile.soundcloud.com, us-central1-alight-creative.cloudfunctions.net, api.picsart.com, api-sub.meitu.com, premium*.truecaller.com, api-account.kinemasters.com, api.intsig.net, api-cs*.intsig.net, api.mr.pixocial.com, newbeee-api.beautyplus.com, api.revenuecat.com
+hostname = %APPEND%, *.googlevideo.com, youtubei.googleapis.com, www.youtube.com, music.youtube.com, s.youtube.com, spclient.wg.spotify.com, *spclient.spotify.com, api-mobile.soundcloud.com, us-central1-alight-creative.cloudfunctions.net, api.picsart.com, api-sub.meitu.com, premium*.truecaller.com, api-account.kinemasters.com, api.intsig.net, api-cs*.intsig.net, api.mr.pixocial.com, newbeee-api.beautyplus.com, api.revenuecat.com

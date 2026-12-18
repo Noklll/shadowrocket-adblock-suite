@@ -1,5 +1,5 @@
-#!name=YouTube AdBlock & UI Filter
-#!desc=Multi-layer YouTube ad blocking: DNS/SDK blocks, QUIC-to-HTTP2 fallback, ad/telemetry URL & Map Local interception, and configurable JSC InnerTube sanitization.
+#!name=YouTube & YouTube Music AdBlock + Background Playback
+#!desc=Multi-layer YouTube & YouTube Music ad blocking and background playback / PiP: DNS/SDK blocks, QUIC-to-HTTP2 fallback, ad/telemetry URL & Map Local interception, and dual-mode binary Protobuf + JSON JSC filtering.
 #!system=ios
 
 [Rule]
@@ -20,33 +20,32 @@ DOMAIN-SUFFIX,googleadservices.com,REJECT-NO-DROP
 AND,((DOMAIN-SUFFIX,googlevideo.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,youtubei.googleapis.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,www.youtube.com),(PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,music.youtube.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,s.youtube.com),(PROTOCOL,UDP)),REJECT
 
 [Header Rewrite]
-# Layer 4: Prevent 304 Not Modified cached ad placements on InnerTube endpoints
-http-request ^https?:\/\/(?:youtubei\.googleapis\.com|www\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|guide)(?:\?[^#\s]*)?$ header-del If-None-Match
-http-request ^https?:\/\/(?:youtubei\.googleapis\.com|www\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|guide)(?:\?[^#\s]*)?$ header-del if-none-match
+# Layer 4: Prevent 304 Not Modified cached ad placements or stale settings on InnerTube endpoints
+http-request ^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music)\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|guide|get_watch|account\/get_setting)(?:\?[^#\s]*)?$ header-del If-None-Match
+http-request ^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music)\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|guide|get_watch|account\/get_setting)(?:\?[^#\s]*)?$ header-del if-none-match
 
 [URL Rewrite]
 # Layer 3: Intercept pre-roll/mid-roll video ad streams, stats, and ctier=L redirects cleanly
 ^https?:\/\/[\w-]+\.googlevideo\.com\/(?!dclk_video_ads|videoplayback\?)[^?#\s]*\?(?:[^&#\s]*&)*oad(?:[=&]|$) _ reject-200
 ^https?:\/\/[\w-]+\.googlevideo\.com\/dclk_video_ads(?:[/?#]|$) _ reject-200
-^https?:\/\/(?:www|s|m)\.youtube\.com\/api\/stats\/ads(?:[/?#]|$) _ reject-200
-^https?:\/\/(?:www|s|m)\.youtube\.com\/(?:pagead|ptracking)(?:[/?#]|$) _ reject-200
+^https?:\/\/(?:www|s|m|music)\.youtube\.com\/api\/stats\/ads(?:[/?#]|$) _ reject-200
+^https?:\/\/(?:www|s|m|music)\.youtube\.com\/(?:pagead|ptracking)(?:[/?#]|$) _ reject-200
 ^https?:\/\/s\.youtube\.com\/api\/stats\/qoe\?(?:[^&#\s]*&)*adcontext= _ reject-200
 ^(https?:\/\/[\w-]+\.googlevideo\.com\/(?!dclk_video_ads)(?:(?!&ctier=L)[^\s])+?)&ctier=L(&(?:(?!,ctier,)[^\s])+),ctier,([^\s]+)$ $1$2$3 302
 
 [Map Local]
 # Layer 3: Return instant local 200 empty JSON on ad_break & telemetry event endpoints
-^https?:\/\/(?:youtubei\.googleapis\.com|www\.youtube\.com)\/youtubei\/v1\/(?:player\/)?ad_break(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
-^https?:\/\/(?:youtubei\.googleapis\.com|www\.youtube\.com|s\.youtube\.com)\/youtubei\/v1\/(?:log_event|att\/log)(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
+^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music)\.youtube\.com)\/youtubei\/v1\/(?:player\/)?ad_break(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
+^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music|s)\.youtube\.com)\/youtubei\/v1\/(?:log_event|att\/log)(?:[/?#]|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
 
 [Script]
-# Layer 5: Configurable JSC InnerTube Request & Response Filters (defaults to "en" / device-neutral, no hardcoded "vi")
-youtube-request = type=http-request,pattern=^https?:\/\/(?:youtubei\.googleapis\.com|www\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|reel\/reel_watch_sequence)(?:\?[^#\s]*)?$,requires-body=1,max-size=1048576,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/request/youtube-request.js,argument="lang=en&forceLocale=false&captionLang=en&stripAdSignals=true&debug=false"
-youtube-player-response = type=http-response,pattern=^https?:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/player(?:\?[^#\s]*)?$,requires-body=1,binary-body-mode=1,max-size=5242880,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/youtube-response.js,argument="lang=en&lyricLang=en&captionLang=en&blockUpload=true&blockImmersive=true&blockShorts=false&protoWireFilter=true&debug=false"
-youtube-json-response = type=http-response,pattern=^https?:\/\/(?:youtubei\.googleapis\.com|www\.youtube\.com)\/youtubei\/v1\/(?:browse|next|search|guide|reel\/reel_watch_sequence|(?:player\/)?ad_break)(?:\?[^#\s]*)?$,requires-body=1,max-size=5242880,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/youtube-response.js,argument="lang=en&lyricLang=en&captionLang=en&blockUpload=true&blockImmersive=true&blockShorts=false&debug=false"
-youtube-web-player-response = type=http-response,pattern=^https?:\/\/www\.youtube\.com\/youtubei\/v1\/player(?:\?[^#\s]*)?$,requires-body=1,max-size=5242880,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/youtube-response.js,argument="lang=en&lyricLang=en&captionLang=en&blockUpload=true&blockImmersive=true&blockShorts=false&debug=false"
+# Layer 5: Configurable JSC InnerTube Request & Response Filters (Protobuf + JSON, Background Playback + PiP)
+youtube-request = type=http-request,pattern=^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music)\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|get_watch|reel\/reel_watch_sequence)(?:\?[^#\s]*)?$,requires-body=1,max-size=1048576,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/request/youtube-request.js,argument="lang=en&forceLocale=false&captionLang=en&stripAdSignals=true&debug=false"
+youtube-response = type=http-response,pattern=^https?:\/\/(?:youtubei\.googleapis\.com|(?:www|music)\.youtube\.com)\/youtubei\/v1\/(?:browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch|(?:player\/)?ad_break)(?:\?[^#\s]*)?$,requires-body=1,max-size=-1,binary-body-mode=1,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/youtube-response.js,argument="lang=en&lyricLang=en&captionLang=en&backgroundPlay=true&enablePiP=true&blockUpload=true&blockImmersive=true&blockShorts=false&protoWireFilter=true&debug=false"
 
 [MITM]
-hostname = %APPEND%, *.googlevideo.com, youtubei.googleapis.com, www.youtube.com, s.youtube.com
+hostname = %APPEND%, *.googlevideo.com, youtubei.googleapis.com, www.youtube.com, music.youtube.com, s.youtube.com

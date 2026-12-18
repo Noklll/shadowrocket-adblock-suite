@@ -36,7 +36,7 @@ for (const dir of moduleDirs) {
     const fullPath = path.join(dir, entry);
     const original = fs.readFileSync(fullPath, "utf8");
     const replaced = original.replace(
-      /https:\/\/raw\.githubusercontent\.com\/[^/\s]+\/[^/\s]+\/main(?=\/(?:scripts|rules)\/)/g,
+      /https:\/\/raw\.githubusercontent\.com\/[^/\s]+\/[^/\s]+\/[^/\s]+(?=\/(?:scripts|rules)\/)/g,
       targetBase
     );
     if (replaced !== original) {

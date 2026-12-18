@@ -1,7 +1,7 @@
 # ==============================================================================
 # Shadowrocket Mobile Ad-Blocking & Telemetry Ruleset (adblock-mobile.list)
 # Usage in [Rule]:
-#   RULE-SET,https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/rules/adblock-mobile.list,REJECT-NO-DROP
+#   RULE-SET,https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/rules/adblock-mobile.list,REJECT-NO-DROP
 #
 # Notes:
 #   - Standard Shadowrocket / Surge RULE-SET format (no inline policy column).

@@ -8,26 +8,27 @@
 /**
  * Helper to encode a minimal valid Protobuf length-delimited field `(fieldNumber << 3) | 2`.
  */
-function encodeProtoBytesField(fieldNumber, payloadBytes) {
-  const tag = (fieldNumber << 3) | 2;
-  const tagVarint = encodeVarint(tag);
-  const lenVarint = encodeVarint(payloadBytes.length);
-  const out = new Uint8Array(tagVarint.length + lenVarint.length + payloadBytes.length);
-  out.set(tagVarint, 0);
-  out.set(lenVarint, tagVarint.length);
-  out.set(payloadBytes, tagVarint.length + lenVarint.length);
-  return out;
-}
-
 function encodeVarint(num) {
   const bytes = [];
-  let n = num >>> 0;
+  let n = Math.floor(num);
   while (n >= 0x80) {
-    bytes.push((n & 0x7f) | 0x80);
-    n >>>= 7;
+    bytes.push((n % 0x80) | 0x80);
+    n = Math.floor(n / 0x80);
   }
-  bytes.push(n);
+  bytes.push(n & 0x7f);
   return new Uint8Array(bytes);
+}
+
+function encodeProtoVarintField(fieldNumber, value) {
+  const tagVarint = encodeVarint(fieldNumber * 8 + 0);
+  const valVarint = encodeVarint(value);
+  return concatUint8Arrays([tagVarint, valVarint]);
+}
+
+function encodeProtoBytesField(fieldNumber, payloadBytes) {
+  const tagVarint = encodeVarint(fieldNumber * 8 + 2);
+  const lenVarint = encodeVarint(payloadBytes.length);
+  return concatUint8Arrays([tagVarint, lenVarint, payloadBytes]);
 }
 
 function concatUint8Arrays(arrays) {
@@ -43,6 +44,7 @@ function concatUint8Arrays(arrays) {
 }
 
 module.exports = {
+  encodeProtoVarintField,
   encodeProtoBytesField,
   encodeVarint,
   concatUint8Arrays,

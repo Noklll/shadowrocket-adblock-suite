@@ -26,7 +26,7 @@ http-request ^https?:\/\/premium[a-z0-9-]*\.truecaller\.com\/[^#\s]*$ header-del
 
 [Script]
 # Layer 5: Truecaller JSON Ad & Campaign Sanitizer
-truecaller-response = type=http-response,pattern=^https?:\/\/premium[a-z0-9-]*\.truecaller\.com\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/scripts/response/truecaller-response.js,argument="blockPromos=true&debug=false"
+truecaller-response = type=http-response,pattern=^https?:\/\/premium[a-z0-9-]*\.truecaller\.com\/[^#\s]*$,requires-body=1,max-size=2097152,script-path=https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/scripts/response/truecaller-response.js,argument="blockPromos=true&debug=false"
 
 [MITM]
 hostname = %APPEND%, premium*.truecaller.com

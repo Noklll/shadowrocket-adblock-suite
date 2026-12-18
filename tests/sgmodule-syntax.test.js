@@ -11,9 +11,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
 
 const ROOT_DIR = path.resolve(__dirname, "..");
-const REPO_URL_PREFIX = "https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/main/";
+const REPO_URL_PREFIX = "https://raw.githubusercontent.com/Noklll/shadowrocket-adblock-suite/initial-suite/";
 
 const ALLOWED_SECTIONS = new Set([
   "Rule",
@@ -353,7 +354,69 @@ test("SGModule Validation: All .sgmodule files strictly obey Shadowrocket direct
     });
 
     assert.ok(!content.includes("YOUR_USERNAME"), `${rel} must not contain unresolved YOUR_USERNAME placeholders`);
+    assert.ok(
+      !/raw\.githubusercontent\.com\/Noklll\/shadowrocket-adblock-suite\/main\//.test(content),
+      `${rel} must not contain stale /main/ raw URLs; expected /initial-suite/`
+    );
+    for (const rawMatch of content.matchAll(/https:\/\/raw\.githubusercontent\.com\/Noklll\/shadowrocket-adblock-suite\/([^\s,"']+)/g)) {
+      const urlRest = rawMatch[1];
+      assert.ok(
+        urlRest.startsWith("initial-suite/"),
+        `${rel} raw URL must target initial-suite branch: ${rawMatch[0]}`
+      );
+      const localTarget = path.join(ROOT_DIR, urlRest.slice("initial-suite/".length));
+      assert.ok(fs.existsSync(localTarget), `${rel} references missing file in repo tree: ${urlRest}`);
+    }
     assert.ok(hasMitm, `${rel} must define a scoped [MITM] section`);
+  }
+});
+
+test("YouTube & YouTube Music Background Playback Configuration: Required endpoints, binary-body-mode, max-size=-1, QUIC UDP reject, and MITM", () => {
+  const ytModules = [
+    path.join(ROOT_DIR, "modules", "all-in-one.sgmodule"),
+    path.join(ROOT_DIR, "modules", "apps", "youtube-adblock.sgmodule")
+  ];
+
+  for (const modPath of ytModules) {
+    const rel = path.relative(ROOT_DIR, modPath);
+    const content = fs.readFileSync(modPath, "utf8");
+    assert.match(content, /^AND,\(\(DOMAIN,music\.youtube\.com\),\(PROTOCOL,UDP\)\),REJECT$/m, `${rel} missing music.youtube.com QUIC UDP reject`);
+    assert.match(content, /^hostname\s*=\s*%APPEND%,.*\bmusic\.youtube\.com\b/m, `${rel} missing music.youtube.com in [MITM]`);
+
+    const respLine = content.split(/\r?\n/).find((l) => l.startsWith("youtube-response = "));
+    assert.ok(respLine, `${rel} missing youtube-response [Script] entry`);
+    assert.match(respLine, /requires-body=1/, `${rel} youtube-response missing requires-body=1`);
+    assert.match(respLine, /max-size=-1/, `${rel} youtube-response missing max-size=-1`);
+    assert.match(respLine, /binary-body-mode=1/, `${rel} youtube-response missing binary-body-mode=1`);
+
+    const patMatch = respLine.match(/,pattern=([^,]+),/);
+    assert.ok(patMatch, `${rel} missing youtube-response pattern`);
+    const re = new RegExp(patMatch[1]);
+    const requiredEndpoints = [
+      "https://youtubei.googleapis.com/youtubei/v1/get_watch?prettyPrint=false",
+      "https://youtubei.googleapis.com/youtubei/v1/account/get_setting?prettyPrint=false",
+      "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false",
+      "https://youtubei.googleapis.com/youtubei/v1/browse?prettyPrint=false",
+      "https://youtubei.googleapis.com/youtubei/v1/next?prettyPrint=false",
+      "https://youtubei.googleapis.com/youtubei/v1/search?prettyPrint=false",
+      "https://youtubei.googleapis.com/youtubei/v1/guide?prettyPrint=false",
+      "https://youtubei.googleapis.com/youtubei/v1/reel/reel_watch_sequence?prettyPrint=false",
+      "https://music.youtube.com/youtubei/v1/player?prettyPrint=false",
+      "https://music.youtube.com/youtubei/v1/get_watch",
+      "https://www.youtube.com/youtubei/v1/player"
+    ];
+    for (const url of requiredEndpoints) {
+      assert.ok(re.test(url), `${rel} youtube-response pattern failed to match required endpoint: ${url}`);
+    }
+  }
+});
+
+test("JavaScript Syntax Check: All JS files under scripts/ parse without syntax errors", () => {
+  const jsFiles = collectAllRepoFiles(path.join(ROOT_DIR, "scripts"), [], false).filter((f) => f.endsWith(".js"));
+  assert.ok(jsFiles.length >= 14, `Expected >=14 JS files under scripts/, found ${jsFiles.length}`);
+  for (const file of jsFiles) {
+    const code = fs.readFileSync(file, "utf8").replace(/^#!.*\n/, "");
+    assert.doesNotThrow(() => new vm.Script(code, { filename: path.relative(ROOT_DIR, file) }));
   }
 });
 

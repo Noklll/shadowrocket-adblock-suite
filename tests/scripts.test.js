@@ -124,6 +124,10 @@ test("YouTube Response Script: Sanitizes JSON ads/upsells, XSSI prefixes, pivot 
   assert.equal(cleanPlayer.auxiliaryUi.messageRenderers.upsellDialogRenderer, undefined);
   assert.equal(cleanPlayer.auxiliaryUi.messageRenderers.mealbarPromoRenderer, undefined);
   assert.equal(cleanPlayer.playabilityStatus.status, "OK");
+  assert.equal(cleanPlayer.playabilityStatus.playableInBackground, true);
+  assert.equal(cleanPlayer.playabilityStatus.background.backgroundabilityRenderer.playableInBackground, true);
+  assert.equal(cleanPlayer.playabilityStatus.miniplayer.miniplayerRenderer.playbackMode, "PLAYBACK_MODE_ALLOW");
+  assert.equal(cleanPlayer.playabilityStatus.pictureInPicture.pictureInPictureRenderer.playableInPip, true);
   assert.ok(cleanPlayer.streamingData.hlsManifestUrl);
   assert.equal(cleanPlayer.captions.playerCaptionsTracklistRenderer.translationLanguages[0].languageCode, "en");
 
@@ -147,20 +151,34 @@ test("YouTube Response Script: Sanitizes JSON ads/upsells, XSSI prefixes, pivot 
   assert.equal(gridItems.length, 1);
   assert.equal(gridItems[0].richItemRenderer.content.videoRenderer.videoId, "legit_video_1");
 
-  // 3. Binary Protobuf PlayerResponse (`binary-body-mode=1`): strips tags 7 & 68, preserves tags 2 & 4
-  const playabilityBytes = fixtures.encodeProtoBytesField(2, new Uint8Array([0x08, 0x00])); // tag 2
-  const streamingBytes = fixtures.encodeProtoBytesField(4, new Uint8Array([0x0a, 0x03, 0x68, 0x6c, 0x73])); // tag 4
-  const adPlacementBytes = fixtures.encodeProtoBytesField(7, new Uint8Array([0x0a, 0x02, 0x61, 0x64])); // tag 7 (ad)
-  const adSlotBytes = fixtures.encodeProtoBytesField(68, new Uint8Array([0x12, 0x02, 0x73, 0x31])); // tag 68 (ad)
+  // 3. Binary Protobuf PlayerResponse (`binary-body-mode=1`): strips tags 7, 68, and 9->18, and enables bgPlay + PiP
+  const playabilityBytes = fixtures.encodeProtoBytesField(
+    2,
+    fixtures.concatUint8Arrays([
+      fixtures.encodeProtoVarintField(1, 0), // status = OK
+      fixtures.encodeProtoVarintField(4, 0) // playableInBackground = false
+    ])
+  );
+  const streamingBytes = fixtures.encodeProtoBytesField(4, new Uint8Array([0x0a, 0x03, 0x68, 0x6c, 0x73]));
+  const adPlacementBytes = fixtures.encodeProtoBytesField(7, new Uint8Array([0x0a, 0x02, 0x61, 0x64]));
+  const trackingBytes = fixtures.encodeProtoBytesField(
+    9,
+    fixtures.concatUint8Arrays([
+      fixtures.encodeProtoBytesField(1, new Uint8Array([0x0a, 0x02, 0x6f, 0x6b])),
+      fixtures.encodeProtoBytesField(18, new Uint8Array([0x0a, 0x02, 0x61, 0x64])) // pageadViewthroughconversion
+    ])
+  );
+  const adSlotBytes = fixtures.encodeProtoBytesField(68, new Uint8Array([0x12, 0x02, 0x73, 0x31]));
   const protoPlayerPayload = fixtures.concatUint8Arrays([
     playabilityBytes,
     adPlacementBytes,
     streamingBytes,
+    trackingBytes,
     adSlotBytes
   ]);
 
   const { result: protoRes } = runJscScript(script, {
-    $argument: "protoWireFilter=true",
+    $argument: "protoWireFilter=true&backgroundPlay=true&enablePiP=true",
     $request: { url: "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false" },
     $response: {
       headers: { "Content-Type": "application/x-protobuf" },
@@ -168,13 +186,106 @@ test("YouTube Response Script: Sanitizes JSON ads/upsells, XSSI prefixes, pivot 
     }
   });
   assert.ok(protoRes.body instanceof Uint8Array, "Expected sanitized Uint8Array back");
-  const expectedProto = fixtures.concatUint8Arrays([playabilityBytes, streamingBytes]);
-  assert.deepEqual(Array.from(protoRes.body), Array.from(expectedProto));
 
-  // 4. Dual-mode binary-body-mode=1 when `/youtubei/v1/player` returns JSON bytes
+  // Verify idempotency: running a second pass on the mutated PlayerResponse returns {} (clean!)
+  const { result: protoSecondPass } = runJscScript(script, {
+    $argument: "protoWireFilter=true&backgroundPlay=true&enablePiP=true",
+    $request: { url: "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false" },
+    $response: {
+      headers: { "Content-Type": "application/x-protobuf" },
+      body: protoRes.body
+    }
+  });
+  assert.deepEqual(protoSecondPass, {}, "Mutated binary PlayerResponse should be idempotent on second pass");
+
+  // 4. Binary Protobuf `/youtubei/v1/get_watch` (`contents = 1 -> player = 2`, preserving `next = 3`)
+  const nextBytes = fixtures.encodeProtoBytesField(3, new Uint8Array([0x08, 0x2a]));
+  const getWatchPayload = fixtures.encodeProtoBytesField(
+    1,
+    fixtures.concatUint8Arrays([fixtures.encodeProtoBytesField(2, protoPlayerPayload), nextBytes])
+  );
+  const { result: watchRes } = runJscScript(script, {
+    $argument: "protoWireFilter=true&backgroundPlay=true&enablePiP=true",
+    $request: { url: "https://youtubei.googleapis.com/youtubei/v1/get_watch?prettyPrint=false" },
+    $response: {
+      headers: { "Content-Type": "application/x-protobuf" },
+      body: getWatchPayload
+    }
+  });
+  assert.ok(watchRes.body instanceof Uint8Array, "Expected mutated get_watch Uint8Array");
+  const { result: watchSecondPass } = runJscScript(script, {
+    $argument: "protoWireFilter=true&backgroundPlay=true&enablePiP=true",
+    $request: { url: "https://youtubei.googleapis.com/youtubei/v1/get_watch?prettyPrint=false" },
+    $response: {
+      headers: { "Content-Type": "application/x-protobuf" },
+      body: watchRes.body
+    }
+  });
+  assert.deepEqual(watchSecondPass, {}, "Mutated binary get_watch should be idempotent on second pass");
+
+  // 5. Binary Protobuf `/youtubei/v1/account/get_setting` (adds backgroundPlayBackSettingRenderer & item 151 PiP toggle)
+  const category10135 = fixtures.encodeProtoBytesField(66930374, fixtures.encodeProtoVarintField(4, 10135));
+  const getSettingPayload = fixtures.encodeProtoBytesField(6, category10135);
+  const { result: settingRes } = runJscScript(script, {
+    $argument: "backgroundPlay=true&enablePiP=true",
+    $request: { url: "https://youtubei.googleapis.com/youtubei/v1/account/get_setting" },
+    $response: {
+      headers: { "Content-Type": "application/x-protobuf" },
+      body: getSettingPayload
+    }
+  });
+  assert.ok(settingRes.body instanceof Uint8Array);
+  assert.ok(settingRes.body.length > getSettingPayload.length, "Expected injected background & PiP setting entries");
+  const { result: settingSecondPass } = runJscScript(script, {
+    $argument: "backgroundPlay=true&enablePiP=true",
+    $request: { url: "https://youtubei.googleapis.com/youtubei/v1/account/get_setting" },
+    $response: {
+      headers: { "Content-Type": "application/x-protobuf" },
+      body: settingRes.body
+    }
+  });
+  assert.deepEqual(settingSecondPass, {}, "Mutated binary get_setting should be idempotent on second pass");
+
+  // 6. Binary Protobuf `/youtubei/v1/guide` (tests >2^28 tag 318370163 & strips SPunlimited, FEuploads, FEmusic_immersive)
+  const encStr = (s) => new TextEncoder().encode(s);
+  const mkGuideItem = (browseId) =>
+    fixtures.encodeProtoBytesField(
+      1,
+      fixtures.encodeProtoBytesField(318370163, fixtures.encodeProtoBytesField(1, encStr(browseId)))
+    );
+  const guidePayload = fixtures.encodeProtoBytesField(
+    6,
+    fixtures.encodeProtoBytesField(
+      117866661,
+      fixtures.concatUint8Arrays([
+        mkGuideItem("FEwhat_to_watch"),
+        mkGuideItem("SPunlimited"),
+        mkGuideItem("FEuploads"),
+        mkGuideItem("FEmusic_immersive"),
+        mkGuideItem("FElibrary")
+      ])
+    )
+  );
+  const { result: guideRes } = runJscScript(script, {
+    $argument: "blockUpload=true&blockImmersive=true&blockShorts=false",
+    $request: { url: "https://youtubei.googleapis.com/youtubei/v1/guide" },
+    $response: {
+      headers: { "Content-Type": "application/x-protobuf" },
+      body: guidePayload
+    }
+  });
+  assert.ok(guideRes.body instanceof Uint8Array);
+  const guideText = new TextDecoder().decode(guideRes.body);
+  assert.ok(guideText.includes("FEwhat_to_watch"));
+  assert.ok(guideText.includes("FElibrary"));
+  assert.ok(!guideText.includes("SPunlimited"));
+  assert.ok(!guideText.includes("FEuploads"));
+  assert.ok(!guideText.includes("FEmusic_immersive"));
+
+  // 7. Dual-mode binary-body-mode=1 when `/youtubei/v1/player` returns JSON bytes (e.g. music.youtube.com)
   const jsonBytesInput = new TextEncoder().encode(JSON.stringify(fixtures.youtubePlayerJson));
   const { result: dualRes } = runJscScript(script, {
-    $request: { url: "https://youtubei.googleapis.com/youtubei/v1/player" },
+    $request: { url: "https://music.youtube.com/youtubei/v1/player" },
     $response: {
       headers: { "Content-Type": "application/json; charset=UTF-8" },
       body: jsonBytesInput
@@ -183,6 +294,7 @@ test("YouTube Response Script: Sanitizes JSON ads/upsells, XSSI prefixes, pivot 
   assert.ok(dualRes.body instanceof Uint8Array);
   const decodedDual = JSON.parse(new TextDecoder().decode(dualRes.body));
   assert.equal(decodedDual.adPlacements, undefined);
+  assert.equal(decodedDual.playabilityStatus.playableInBackground, true);
   assert.equal(decodedDual.videoDetails.videoId, "dQw4w9WgXcQ");
 });
 
